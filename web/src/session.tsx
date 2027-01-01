@@ -13,7 +13,8 @@ import { startTimer, stopTimer, useTimer, useWakeLock } from './timer.ts'
 export function Session({ workout, onClose }: { workout: Workout; onClose: () => void }) {
   const app = useApp()
   const day = planOf(workout, app.cycles)
-  const lighter = (findBlock(app.cycles, workout.block)?.weeks[workout.week - 1]?.setChange ?? 0) < 0 && workout.week > 1
+  const weeks = findBlock(app.cycles, workout.block)?.weeks ?? []
+  const lighter = workout.week === weeks.length && (weeks.at(-1)?.setChange ?? 0) < 0
   const mine = app.sets.filter((s) => s.workout === workout.id && !s.deleted)
   const logs = (item: string) => mine.filter((s) => s.item === item).sort((a, b) => a.n - b.n)
   const planned = (item: Item) => item.sets

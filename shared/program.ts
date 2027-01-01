@@ -55,7 +55,7 @@ export const RETURN_BLOCK: Block = {
       id: 'd4', name: 'Speed and conditioning', type: 'Condition', aim: 'Fast rotation, then intervals',
       items: [
         { id: 'd4-warm', ex: 'warm-floor', sets: 1, lo: 360, hi: 360, rest: 0, fixed: true },
-        { id: 'd4-toss', ex: 'scoop-toss', sets: 4, lo: 4, hi: 4, rest: 60, fixed: true, note: 'Light ball. Stop if throws slow down.' },
+        { id: 'd4-toss', ex: 'scoop-toss', sets: 4, lo: 4, hi: 4, rest: 60, fixed: true, note: 'Keep it light. Stop when you slow down.' },
         { id: 'd4-slam', ex: 'slam', sets: 3, lo: 5, hi: 5, rest: 60, fixed: true },
         { id: 'd4-int', ex: 'bike-interval', sets: 8, lo: 30, hi: 30, rest: 90, fixed: true, note: 'Swap to the heavy bag when you want a change.' },
         { id: 'd4-m1', ex: 'hip-9090', sets: 2, lo: 60, hi: 60, rest: 0, fixed: true },
@@ -78,6 +78,9 @@ export const RETURN_BLOCK: Block = {
     },
   ],
 }
+
+/** Day id of cardio logged outside the planned sessions. */
+export const EXTRA = 'extra'
 
 /** The newest cycle is the one being trained. */
 export const currentCycle = (cycles: Cycle[]): Cycle | undefined =>
@@ -107,7 +110,8 @@ export const planFor = (block: Block, day: Day, week: number): Plan => ({
 export function setsFor(block: Block, item: Item, week: number): number {
   if (item.fixed) return item.sets
   const change = block.weeks[week - 1]?.setChange ?? 0
-  return Math.max(Math.min(2, item.sets), item.sets + change)
+  // Never below two sets, unless the week is marked as an easy start.
+  return Math.max(Math.min(2, change < -1 ? item.sets - 1 : item.sets), item.sets + change, 1)
 }
 
 /** Estimated minutes for a list of items, counting work, rest and setup. */
@@ -127,13 +131,17 @@ export function itemMinutes(items: Item[], exerciseFor = (i: Item) => i.ex): num
 export const estimateMinutes = (block: Block, day: Day, week: number, withOptional = true): number =>
   itemMinutes(planFor(block, day, week).items.filter((i) => withOptional || !i.optional))
 
-/** The first session not yet started, in order. Null once every block is complete. */
+/**
+ * The next session to do. It looks at the week last trained first, then moves forward.
+ * Starting a session in a later week leaves the skipped ones behind. Null once nothing is left ahead.
+ */
 export function nextSession(blocks: Block[], workouts: Workout[]): { block: string; week: number; day: string } | null {
-  const done = new Set(
-    workouts.filter((w) => !w.deleted).map((w) => `${w.block}:${w.week}:${w.day}`),
-  )
-  for (const block of blocks) {
-    for (let week = 1; week <= block.weeks.length; week++) {
+  const mine = workouts.filter((w) => !w.deleted && w.day !== EXTRA && blocks.some((b) => b.id === w.block))
+  const done = new Set(mine.map((w) => `${w.block}:${w.week}:${w.day}`))
+  const last = mine.sort((a, b) => b.startedAt - a.startedAt)[0]
+  const from = last ? blocks.findIndex((b) => b.id === last.block) : 0
+  for (const block of blocks.slice(from)) {
+    for (let week = last?.block === block.id ? last.week : 1; week <= block.weeks.length; week++) {
       for (const d of block.days) if (!done.has(`${block.id}:${week}:${d.id}`)) return { block: block.id, week, day: d.id }
     }
   }

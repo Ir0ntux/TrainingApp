@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { openStore } from '../server/db.ts'
 import { parseCycle } from '../server/validate.ts'
 import { DEFAULT_SETTINGS, EQUIPMENT, getExercise } from '../shared/exercises.ts'
-import { cardioMinutes, generateBlocks, weekShape } from '../shared/generate.ts'
+import { cardioMinutes, cardioRamp, generateBlocks, weekShape } from '../shared/generate.ts'
 import { estimateMinutes } from '../shared/program.ts'
 import { advise } from '../shared/progress.ts'
 import type { Goal, Inputs, Item, SetLog, Settings } from '../shared/types.ts'
@@ -20,7 +20,7 @@ const GYMS = [FULL, [], ['dumbbells', 'bench'], ['barbell', 'rack', 'bench', 'pu
 
 function* everyInput(): Generator<[Inputs, string[]]> {
   for (const goals of GOAL_SETS) for (const days of [2, 3, 4, 5, 6]) for (const minutes of [30, 45, 60, 75, 90])
-    for (const returning of [true, false]) for (const gym of GYMS) yield [{ goals, days, minutes, returning }, gym]
+    for (const returning of [true, false]) for (const gym of GYMS) for (const armDays of [undefined, 0, 2]) yield [{ goals, days, minutes, returning, ...(armDays === undefined ? {} : { liftOnly: true, armDays }) }, gym]
 }
 
 test('every mix of goals, days, time and gym gives a program that can be done', () => {
@@ -52,7 +52,7 @@ test('every mix of goals, days, time and gym gives a program that can be done', 
     parseCycle({ id: 'c', createdAt: 1, inputs, blocks, changes: [], deleted: false, updatedAt: 1 })
     count++
   }
-  assert.equal(count, 1500)
+  assert.equal(count, 4500)
 })
 
 test('the same answers give the same program', () => {
@@ -137,4 +137,43 @@ test('a database from the first version opens with its sessions intact', () => {
   assert.equal(state.workouts[0]!.plan, null)
   assert.deepEqual(state.cycles, [cycle])
   store.close()
+})
+
+test('chosen cardio is used, avoided patterns stay out, and cardio builds to the goal', () => {
+  const inputs: Inputs = { goals: GOAL_SETS[0]!, days: 5, minutes: 60, returning: true, cardio: 'treadmill-walk', cardioGoal: 300, avoid: ['Carry', 'Power'] }
+  const blocks = generateBlocks('c', inputs, FULL)
+  const items = blocks.flatMap((b) => b.days.flatMap((d) => d.items))
+  const patterns = new Set(items.map((i) => getExercise(i.ex).pattern))
+  assert.ok(!patterns.has('Carry') && !patterns.has('Power'))
+  assert.ok(items.filter((i) => getExercise(i.ex).pattern === 'Steady cardio').every((i) => i.ex === 'treadmill-walk'))
+  const weeks = blocks.flatMap((b) => b.weeks.map((w) => w.cardio!))
+  assert.equal(weeks[0], 90)
+  assert.equal(Math.max(...weeks), 300)
+  assert.equal(weeks[10], 300)
+  for (const i of [3, 7, 11]) assert.ok(weeks[i]! < weeks[i - 1]!)
+  assert.deepEqual(cardioRamp(blocks.map((b) => b.weeks), { ...inputs, cardioGoal: 60 }).flat()[10], 60)
+})
+
+test('with cardio and stretching kept separate, every day lifts and two can be for arms', () => {
+  const inputs: Inputs = { goals: GOAL_SETS[0]!, days: 5, minutes: 45, returning: true, cardio: 'treadmill-walk', cardioGoal: 300, avoid: ['Carry'], liftOnly: true, armDays: 2 }
+  for (const b of generateBlocks('c', inputs, FULL)) {
+    assert.ok(b.days.every((d) => d.type === 'Lift'))
+    const patterns = b.days.map((d) => d.items.map((i) => getExercise(i.ex).pattern))
+    for (const p of ['Steady cardio', 'Intervals', 'Mobility', 'Carry']) assert.ok(!patterns.flat().includes(p), p)
+    const arms = patterns.filter((p) => p.includes('Biceps') && p.includes('Triceps'))
+    assert.equal(arms.length, 2)
+    for (const p of arms) for (const want of ['Shoulders', 'Forearms', 'Grip']) assert.ok(p.includes(want), want)
+    for (const p of ['Hinge', 'Squat', 'Push', 'Overhead press', 'Row', 'Vertical pull', 'Throw', 'Traps']) assert.ok(patterns.flat().includes(p), p)
+    const minutes = b.days.map((d) => estimateMinutes(b, d, 2))
+    assert.ok(minutes.every((m) => m >= 35 && m <= 45), minutes.join())
+  }
+})
+
+test('without room to throw, rotation power comes from the cable and no ball is thrown', () => {
+  const inputs: Inputs = { goals: GOAL_SETS[0]!, days: 5, minutes: 45, returning: true, liftOnly: true, armDays: 2 }
+  const ids = generateBlocks('c', inputs, FULL.filter((e) => e !== 'throwing')).map((b) => b.days.flatMap((d) => d.items.map((i) => i.ex)))
+  for (const block of ids) {
+    assert.ok(block.includes('cable-turn'))
+    assert.ok(!block.some((ex) => getExercise(ex).needs.includes('throwing')))
+  }
 })

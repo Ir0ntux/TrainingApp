@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { EXERCISES, getExercise } from '../../shared/exercises.ts'
-import { CARDIO_TARGET, GOALS, cardioMinutes, generateBlocks } from '../../shared/generate.ts'
+import { AVOIDABLE, CARDIO_TARGET, GOALS, cardioMinutes, generateBlocks, steadyChoices } from '../../shared/generate.ts'
 import { currentCycle, estimateMinutes } from '../../shared/program.ts'
 import type { Block, Cycle, Goal, Inputs, Item } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
@@ -37,6 +37,12 @@ function Questions({ start, replacing, onDraft, onCancel }: {
   const [days, setDays] = useState(start?.days ?? 3)
   const [minutes, setMinutes] = useState(start?.minutes ?? 60)
   const [returning, setReturning] = useState(start ? false : true)
+  const machines = steadyChoices(useApp().settings.equipment)
+  const [cardio, setCardio] = useState(machines.find((m) => m.id === start?.cardio)?.id ?? machines[0]!.id)
+  const [cardioGoal, setCardioGoal] = useState(start?.cardioGoal ?? CARDIO_TARGET)
+  const [liftOnly, setLiftOnly] = useState(start?.liftOnly ?? false)
+  const [armDays, setArmDays] = useState(start?.armDays ?? 0)
+  const [avoid, setAvoid] = useState<string[]>(start?.avoid ?? [])
   const toggle = (g: Goal) => setGoals(goals.includes(g) ? goals.filter((x) => x !== g) : goals.length < 4 ? [...goals, g] : goals)
   return (
     <>
@@ -73,8 +79,46 @@ function Questions({ start, replacing, onDraft, onCancel }: {
           <button type="button" aria-pressed={!returning} onClick={() => setReturning(false)}>Regular</button>
         </div>
       </fieldset>
-      {replacing && <p class="note">Starting a new cycle replaces the current one. Sessions you logged stay in History.</p>}
-      <button class="primary" disabled={!goals.length} onClick={() => onDraft({ goals, days, minutes, returning })}>
+      <fieldset>
+        <legend>Cardio and stretching</legend>
+        <div class="rir two">
+          <button type="button" aria-pressed={!liftOnly} onClick={() => setLiftOnly(false)}>In my sessions</button>
+          <button type="button" aria-pressed={liftOnly} onClick={() => setLiftOnly(true)}>Separate</button>
+        </div>
+        {liftOnly && <p>Every training day is a lifting day. The app still tracks your weekly cardio.</p>}
+      </fieldset>
+      {liftOnly && days > 2 && (
+        <fieldset>
+          <legend>Days for arms, shoulders and grip</legend>
+          <div class="rir three">
+            {[0, 1, 2].filter((n) => n <= days - 2).map((n) => <button key={n} type="button" aria-pressed={Math.min(armDays, days - 2) === n} onClick={() => setArmDays(n)}>{n}</button>)}
+          </div>
+        </fieldset>
+      )}
+      <fieldset>
+        <legend>Main cardio</legend>
+        <div class="goals">
+          {machines.map((m) => <button key={m.id} type="button" aria-pressed={cardio === m.id} onClick={() => setCardio(m.id)}>{m.name}</button>)}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Weekly cardio to build up to, in hours</legend>
+        <div class="rir five">
+          {[150, 210, 240, 300, 360].map((n) => <button key={n} type="button" aria-pressed={cardioGoal === n} onClick={() => setCardioGoal(n)}>{n / 60}</button>)}
+        </div>
+        <p>2.5 hours is the health guideline. Cardio outside your sessions is logged on the Today screen.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Anything to leave out?</legend>
+        <div class="rir two">
+          {AVOIDABLE.map((a) => (
+            <button key={a.id} type="button" aria-pressed={avoid.includes(a.id)}
+              onClick={() => setAvoid(avoid.includes(a.id) ? avoid.filter((x) => x !== a.id) : [...avoid, a.id])}>{a.name}</button>
+          ))}
+        </div>
+      </fieldset>
+      {replacing && <p class="note">Starting a new cycle replaces the current one. Sessions you logged stay under Progress.</p>}
+      <button class="primary" disabled={!goals.length} onClick={() => onDraft({ goals, days, minutes, returning, cardio, cardioGoal, avoid, liftOnly, armDays: liftOnly ? Math.min(armDays, days - 2) : 0 })}>
         {goals.length ? 'Write my program' : 'Pick at least one goal'}
       </button>
       {onCancel && <button class="quiet" onClick={onCancel}>Keep the current cycle</button>}
@@ -127,8 +171,13 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
             <summary>{block.name}<small>Weeks {bi * 4 + 1}–{bi * 4 + block.weeks.length}</small></summary>
             <div class="facts">
               <p>{block.aim}</p>
-              <p>{lift(block)} lifting and {block.days.length - lift(block)} conditioning days a week, with {cardio} minutes of cardio.
-                {cardio < CARDIO_TARGET && ` Add about ${CARDIO_TARGET - cardio} minutes of brisk walking across the week to reach the 150-minute health guideline.`}</p>
+              <p>
+                {lift(block) === block.days.length ? `${lift(block)} lifting days a week.` : `${lift(block)} lifting and ${block.days.length - lift(block)} conditioning days a week.`}
+                {cardio > 0 && ` Sessions hold ${cardio} minutes of cardio.`}
+              </p>
+              {block.weeks.some((w) => w.cardio) && (
+                <p>Total cardio goal by week: {block.weeks.map((w) => `${Math.floor((w.cardio ?? 0) / 60)}:${String((w.cardio ?? 0) % 60).padStart(2, '0')}`).join(', ')} hours. {cardio > 0 ? 'Make up the rest outside sessions.' : 'This is done outside sessions.'}</p>
+              )}
               {cycle.changes.filter((c) => c.block === block.id).map((c) => (
                 <p key={c.at}><em>Changed {new Date(c.at).toLocaleDateString()}: {c.reason}</em></p>
               ))}

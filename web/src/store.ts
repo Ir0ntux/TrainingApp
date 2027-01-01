@@ -1,5 +1,5 @@
 import { useEffect, useReducer } from 'preact/hooks'
-import type { Cycle, SetLog, Settings, State, Workout } from '../../shared/types.ts'
+import type { CheckIn, Cycle, SetLog, Settings, State, Workout } from '../../shared/types.ts'
 import { DEFAULT_SETTINGS } from '../../shared/exercises.ts'
 
 /*
@@ -10,6 +10,7 @@ type Row =
   | { kind: 'workout'; rec: Workout; dirty: boolean }
   | { kind: 'set'; rec: SetLog; dirty: boolean }
   | { kind: 'cycle'; rec: Cycle; dirty: boolean }
+  | { kind: 'checkin'; rec: CheckIn; dirty: boolean }
 
 type Auth = 'loading' | 'setup' | 'login' | 'in' | 'unreachable'
 
@@ -20,6 +21,7 @@ export const app = {
   workouts: [] as Workout[],
   sets: [] as SetLog[],
   cycles: [] as Cycle[],
+  checkins: [] as CheckIn[],
   pending: 0,
   offline: false,
   error: '',
@@ -30,11 +32,13 @@ function changed() {
   app.workouts = []
   app.sets = []
   app.cycles = []
+  app.checkins = []
   app.pending = 0
   for (const r of rows.values()) {
     if (r.kind === 'workout') app.workouts.push(r.rec)
     else if (r.kind === 'set') app.sets.push(r.rec)
-    else app.cycles.push(r.rec)
+    else if (r.kind === 'cycle') app.cycles.push(r.rec)
+    else app.checkins.push(r.rec)
     if (r.dirty) app.pending++
   }
   for (const l of listeners) l()
@@ -124,6 +128,8 @@ export const saveSet = (s: SetLog) =>
   save({ kind: 'set', rec: { ...s, updatedAt: stamp(s.updatedAt) }, dirty: true })
 export const saveCycle = (c: Cycle) =>
   save({ kind: 'cycle', rec: { ...c, updatedAt: stamp(c.updatedAt) }, dirty: true })
+export const saveCheckIn = (c: CheckIn) =>
+  save({ kind: 'checkin', rec: { ...c, updatedAt: stamp(c.updatedAt) }, dirty: true })
 
 let sending = false
 export async function flush(): Promise<void> {
@@ -136,6 +142,7 @@ export async function flush(): Promise<void> {
       workouts: batch.filter((r) => r.kind === 'workout').map((r) => r.rec),
       sets: batch.filter((r) => r.kind === 'set').map((r) => r.rec),
       cycles: batch.filter((r) => r.kind === 'cycle').map((r) => r.rec),
+      checkins: batch.filter((r) => r.kind === 'checkin').map((r) => r.rec),
     })
     sent = true
     // An entry edited while the request was in flight stays marked for the next one.
@@ -159,6 +166,7 @@ async function pull() {
     ...state.workouts.map((rec): [string, Row] => [rec.id, { kind: 'workout', rec, dirty: false }]),
     ...state.sets.map((rec): [string, Row] => [rec.id, { kind: 'set', rec, dirty: false }]),
     ...state.cycles.map((rec): [string, Row] => [rec.id, { kind: 'cycle', rec, dirty: false }]),
+    ...state.checkins.map((rec): [string, Row] => [rec.id, { kind: 'checkin', rec, dirty: false }]),
   ])
   for (const [id, mine] of rows) {
     const theirs = incoming.get(id)

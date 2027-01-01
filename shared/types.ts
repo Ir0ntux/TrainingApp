@@ -47,7 +47,8 @@ export interface Day {
 export interface Block {
   id: string
   name: string
-  weeks: { note: string; setChange: number }[]
+  /** `cardio` is the week's total goal in minutes, in sessions and outside them. */
+  weeks: { note: string; setChange: number; cardio?: number }[]
   days: Day[]
   /** What this block is for, in plain words. */
   aim?: string
@@ -64,6 +65,16 @@ export interface Inputs {
   minutes: number
   /** Coming back after time off. */
   returning: boolean
+  /** Steady cardio exercise to use. */
+  cardio?: string
+  /** Weekly cardio minutes to build up to by the end of the cycle. */
+  cardioGoal?: number
+  /** Every training day is a lifting day. Cardio and stretching are done outside sessions. */
+  liftOnly?: boolean
+  /** With `liftOnly`, how many of the days are for arms, shoulders and grip. */
+  armDays?: number
+  /** Movement patterns to leave out. */
+  avoid?: string[]
 }
 
 /** One macro cycle. Its blocks are stored in full, so later app versions never rewrite a plan. */
@@ -74,6 +85,8 @@ export interface Cycle {
   blocks: Block[]
   /** Changes made to a block after training in it began. */
   changes: { at: number; block: string; reason: string }[]
+  /** Blocks whose end-of-block review has been answered. */
+  reviewed?: string[]
   deleted: boolean
   updatedAt: number
 }
@@ -121,6 +134,22 @@ export interface SetLog {
   updatedAt: number
 }
 
+export interface CheckIn {
+  id: string
+  /** Local calendar date, YYYY-MM-DD. */
+  date: string
+  weight: number | null
+  waist: number | null
+  /** Clubhead, bat or racket speed. */
+  speed: number | null
+  /** Seated toe reach. Below zero is short of the toes. */
+  toes: number | null
+  /** Seated trunk turn in degrees, average of both sides. */
+  turn: number | null
+  deleted: boolean
+  updatedAt: number
+}
+
 /** Weights are stored in the chosen unit. */
 export interface Settings {
   /** False until the first-run equipment step is saved. */
@@ -141,4 +170,5 @@ export interface State {
   workouts: Workout[]
   sets: SetLog[]
   cycles: Cycle[]
+  checkins: CheckIn[]
 }

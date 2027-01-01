@@ -2,18 +2,24 @@
 
 A self-hosted app for planning and logging strength, conditioning and mobility work from your phone. It runs on your own server, and your data stays there.
 
-**Status: early.** You can write a 12-week program from your goals, fit a session to the time you have, and log every set. Progress charts are planned next.
+**Status: early.** You can write a 12-week program from your goals, fit a session to the time you have, log every set, and see how it is going.
 
 ## What works now
 
 - Tick the equipment you own. Anything you don't have is replaced with an exercise you can do.
 - Rank your goals, then pick training days and session length. The app drafts a 12-week cycle in three blocks for you to check and edit.
+- Keep cardio and stretching outside your sessions if you like. Every training day is then a lifting day, and up to two can be for arms, shoulders and grip.
+- Set a weekly cardio goal of 2.5 to 6 hours. It builds up over the cycle, and walks or rides outside sessions are logged on the Today screen.
+- No room to throw a ball? Leave that box unticked and throws become fast cable or band rotations. Carries and jumps can be left out too.
 - Get a weight for each lift from what you logged last time, with the reason shown.
 - Short on time? Pick 20, 30 or 45 minutes, before or during a session. The main lift keeps its weight and goes last. Lifts left out return later in the week only if they fit.
 - Or follow the 4-week starter block for coming back after time off.
 - Log weight, reps and reps left in reserve, with last time's numbers in view and a rest timer.
 - Swap an exercise for one session or for the rest of the block.
 - Keep logging when the connection drops. Entries are sent when the server is back.
+- Check in with body weight, waist, toe reach, trunk turn or clubhead speed, whichever you track.
+- See charts of estimated maxes, body weight, cardio and sessions.
+- Review each block when it ends. The app suggests changes to the next one with its reasons, and you choose which to accept.
 - Pounds or kilograms.
 - A checked backup every day, keeping the last 30.
 
@@ -59,7 +65,7 @@ Programs come from fixed rules, not an AI model, so the same answers always give
 - **Weight goes up** when every set reaches the top of the rep range at the planned effort. It drops about 7% after two sessions in a row that were harder than planned.
 - **Dumbbell gaps** are respected. If the next pair is too big a jump, the app asks for more reps instead.
 
-The rules are in `shared/generate.ts`, `shared/progress.ts` and `shared/shorten.ts`.
+The rules are in `shared/generate.ts`, `shared/progress.ts`, `shared/shorten.ts` and `shared/review.ts`.
 
 ## Backups
 
