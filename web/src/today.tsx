@@ -5,11 +5,12 @@ import { blockToReview } from '../../shared/review.ts'
 import { weekOf, weekly } from '../../shared/stats.ts'
 import { EXTRA, carriedSwaps, currentBlocks, currentCycle, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
 import { describeCuts, returning, shorten, withReturning } from '../../shared/shorten.ts'
+import { answerVolume, volumeChanges } from '../../shared/volume.ts'
 import type { Item, Plan } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
 import { Stepper } from './stepper.tsx'
 import { hours, localDate, newId, showDate, target } from './format.ts'
-import { saveSet, saveWorkout, useApp } from './store.ts'
+import { saveCycle, saveSet, saveWorkout, useApp } from './store.ts'
 
 /** Minutes offered when there is less time than planned. */
 const TIMES = [20, 30, 45]
@@ -51,6 +52,8 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
   const following = blocks[blocks.indexOf(block) + 1]
   const review = cycle && blockToReview(cycle, app.workouts, localDate())
 
+  const offer = cycle && volumeChanges(cycle, app.workouts, app.sets)[0]
+
   const begin = () => {
     const id = newId()
     saveWorkout({
@@ -75,6 +78,16 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
 
       {review && (
         <button class="resume" onClick={onReview}><span>The {review.block.name} block is over. See how it went before {review.next.name} starts.</span><b>Review</b></button>
+      )}
+      {offer && (
+        <section class="card volume">
+          <h2>{offer.change}</h2>
+          <p>{offer.why}</p>
+          <div class="row">
+            <button onClick={() => saveCycle(answerVolume(cycle, offer.workout.id))}>Keep as is</button>
+            <button onClick={() => saveCycle(offer.cycle)}>Make the change</button>
+          </div>
+        </section>
       )}
       {!cycle && (
         <button class="resume" onClick={onPlan}>
