@@ -1,14 +1,15 @@
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
-import { CURRENT_BLOCK, nextSession } from '../../shared/program.ts'
+import { currentBlocks, nextSession } from '../../shared/program.ts'
 import { Gym } from './gym.tsx'
 import { History } from './history.tsx'
+import { Program } from './program.tsx'
 import { Session } from './session.tsx'
 import { retry, signIn, useApp } from './store.ts'
 import { Today } from './today.tsx'
 
-type Tab = 'today' | 'history' | 'gym'
-const TABS: [Tab, string][] = [['today', 'Today'], ['history', 'History'], ['gym', 'My gym']]
+type Tab = 'today' | 'program' | 'history' | 'gym'
+const TABS: [Tab, string][] = [['today', 'Today'], ['program', 'Program'], ['history', 'History'], ['gym', 'My gym']]
 
 export function App() {
   const app = useApp()
@@ -37,7 +38,8 @@ export function App() {
     <>
       <main>
         <SyncNote />
-        {tab === 'today' && <Today key={nextKey(app.workouts)} onOpen={show} />}
+        {tab === 'today' && <Today key={JSON.stringify(nextSession(currentBlocks(app.cycles), app.workouts))} onOpen={show} onPlan={() => go('program')} />}
+        {tab === 'program' && <Program onStarted={() => go('today')} />}
         {tab === 'history' && <History onOpen={show} />}
         {tab === 'gym' && <Gym />}
       </main>
@@ -49,8 +51,6 @@ export function App() {
     </>
   )
 }
-
-const nextKey = (w: Parameters<typeof nextSession>[1]) => JSON.stringify(nextSession(CURRENT_BLOCK, w))
 
 /** Says only what the person needs to know: entries waiting, or a save that failed. */
 export function SyncNote() {

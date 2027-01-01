@@ -80,8 +80,8 @@ export function createApp(store: Store, dist: string) {
     }
     if (route === 'GET /api/state') return json(res, 200, store.getState())
     if (route === 'POST /api/sync') {
-      const { workouts, sets } = parseSync(await readJson(req))
-      store.sync(workouts, sets)
+      const { workouts, sets, cycles } = parseSync(await readJson(req))
+      store.sync(workouts, sets, cycles)
       return json(res, 200, { ok: true })
     }
     if (route === 'PUT /api/settings') {

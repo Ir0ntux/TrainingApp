@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { getExercise, swapOptions } from '../../shared/exercises.ts'
-import { BLOCKS, findDay, lastSets, setsFor } from '../../shared/program.ts'
+import { findBlock, pastSessions, planOf } from '../../shared/program.ts'
+import { advise, stepWeight } from '../../shared/progress.ts'
 import type { Exercise, Item, SetLog, Workout } from '../../shared/types.ts'
 import { Plates, Sheet, SyncNote } from './app.tsx'
-import { clock, newId, showDate, showSet, stepWeight, target } from './format.ts'
+import { clock, newId, showDate, showSet, target } from './format.ts'
+import { Stepper } from './stepper.tsx'
 import { saveSet, saveWorkout, useApp } from './store.ts'
 import { startTimer, stopTimer, useTimer, useWakeLock } from './timer.ts'
 
 export function Session({ workout, onClose }: { workout: Workout; onClose: () => void }) {
   const app = useApp()
-  const block = BLOCKS.find((b) => b.id === workout.block)
-  const day = findDay(workout.block, workout.day)
+  const day = planOf(workout, app.cycles)
+  const lighter = (findBlock(app.cycles, workout.block)?.weeks[workout.week - 1]?.setChange ?? 0) < 0 && workout.week > 1
   const mine = app.sets.filter((s) => s.workout === workout.id && !s.deleted)
   const logs = (item: string) => mine.filter((s) => s.item === item).sort((a, b) => a.n - b.n)
-  const planned = (item: Item) => (block ? setsFor(block, item, workout.week) : item.sets)
+  const planned = (item: Item) => item.sets
   const left = (item: Item) => planned(item) - logs(item.id).length
   const [active, setActive] = useState<string | null>(
     () => (workout.finishedAt ? null : day?.items.find((i) => left(i) > 0)?.id ?? null),
@@ -26,8 +28,8 @@ export function Session({ workout, onClose }: { workout: Workout; onClose: () =>
   const activeCard = useRef<HTMLElement>(null)
   useEffect(() => { activeCard.current?.scrollIntoView({ block: 'center' }) }, [active, mine.length])
 
-  if (!block || !day) {
-    return <main><button class="quiet" onClick={onClose}>Back</button><p class="note bad">This session's plan is not in this version of the app.</p></main>
+  if (!day) {
+    return <main><button class="quiet" onClick={onClose}>Back</button><p class="note bad">The plan for this session is missing. Its sets are still stored.</p></main>
   }
 
   const exerciseFor = (item: Item) => getExercise(workout.swaps[item.id]?.ex ?? item.ex)
@@ -68,8 +70,10 @@ export function Session({ workout, onClose }: { workout: Workout; onClose: () =>
         {day.items.map((item) => {
           const ex = exerciseFor(item)
           const sets = logs(item.id)
-          const previous = lastSets(ex.id, workout, app.workouts, app.sets)
           const isActive = active === item.id
+          const past = isActive ? pastSessions(ex.id, workout, app.workouts, app.sets) : []
+          const advice = isActive ? advise(item, ex, past, app.settings, { at: workout.startedAt, lighter }) : null
+          const first = sets.at(-1) ?? (past[0] && { ...past[0].sets[0]!, ...(advice!.weight !== null && { weight: advice!.weight, reps: advice!.reps }) })
           return (
             <section key={item.id} ref={isActive ? activeCard : undefined} class={`card item ${isActive ? 'active' : ''}`}>
               <button class="head" aria-expanded={isActive} onClick={() => setActive(isActive ? null : item.id)}>
@@ -94,8 +98,14 @@ export function Session({ workout, onClose }: { workout: Workout; onClose: () =>
               {isActive && (
                 <div class="entry">
                   {(ex.cue || item.note) && <p>{[item.note, ex.cue].filter(Boolean).join(' ')}</p>}
-                  {previous.length > 0 && <p class="last">Last time: {previous.map((s) => showSet(s, app.settings.unit)).join(' / ')}</p>}
-                  <Entry key={`${ex.id}-${sets.length}`} item={item} ex={ex} start={sets.at(-1) ?? previous[0]}
+                  {advice?.why && sets.length === 0 && (
+                    <p class="advice">
+                      {advice.weight !== null && <b>{advice.weight} {app.settings.unit}{advice.reps !== null && ` × ${advice.reps}`}</b>}
+                      {advice.why}
+                    </p>
+                  )}
+                  {past[0] && <p>Last time: {past[0].sets.map((s) => showSet(s, app.settings.unit)).join(' / ')}</p>}
+                  <Entry key={`${ex.id}-${sets.length}`} item={item} ex={ex} start={first}
                     label={sets.length < planned(item) ? `Log set ${sets.length + 1}` : 'Log extra set'} onSave={(v) => log(item, v)} />
                   {swapOptions(ex.id, app.settings.equipment).length > 0 && sets.length === 0 && (
                     <button class="quiet" onClick={() => setSwapping(item)}>Swap exercise</button>
@@ -186,31 +196,6 @@ function Entry({ item, ex, start, label, editing = false, onSave }: {
         </div>
       )}
     </form>
-  )
-}
-
-function Stepper({ label, value, hint, decimal, onChange, onStep }: {
-  label: string; value: number | null; hint?: string; decimal?: boolean
-  onChange: (v: number | null) => void; onStep: (dir: 1 | -1) => void
-}) {
-  const [text, setText] = useState<string | null>(null)
-  return (
-    <div class="stepper">
-      <span>{label}{hint && ` (${hint})`}</span>
-      <div>
-        <button type="button" aria-label={`Lower ${label}`} onClick={() => { setText(null); onStep(-1) }}>−</button>
-        <input aria-label={label} inputMode={decimal ? 'decimal' : 'numeric'} value={text ?? value ?? ''} placeholder="–"
-          onFocus={(e) => e.currentTarget.select()} onBlur={() => setText(null)}
-          onInput={(e) => {
-            const raw = e.currentTarget.value.replace(',', '.')
-            setText(raw)
-            const n = Number(raw)
-            const ok = raw.trim() !== '' && n >= 0 && n <= (decimal ? 2000 : 36000) && (decimal || Number.isInteger(n))
-            onChange(ok ? n : null)
-          }} />
-        <button type="button" aria-label={`Raise ${label}`} onClick={() => { setText(null); onStep(1) }}>+</button>
-      </div>
-    </div>
   )
 }
 

@@ -32,6 +32,8 @@ export interface Item {
   /** Sets stay the same in every week of the block. */
   fixed?: boolean
   note?: string
+  /** Why the program includes this, in plain words. */
+  why?: string
 }
 
 export interface Day {
@@ -47,7 +49,37 @@ export interface Block {
   name: string
   weeks: { note: string; setChange: number }[]
   days: Day[]
+  /** What this block is for, in plain words. */
+  aim?: string
 }
+
+export type Goal = 'health' | 'weight' | 'rotation' | 'mobility' | 'strength' | 'muscle'
+
+export interface Inputs {
+  /** Most important first. */
+  goals: Goal[]
+  /** Training days per week, 2 to 6. */
+  days: number
+  /** Longest normal session. */
+  minutes: number
+  /** Coming back after time off. */
+  returning: boolean
+}
+
+/** One macro cycle. Its blocks are stored in full, so later app versions never rewrite a plan. */
+export interface Cycle {
+  id: string
+  createdAt: number
+  inputs: Inputs
+  blocks: Block[]
+  /** Changes made to a block after training in it began. */
+  changes: { at: number; block: string; reason: string }[]
+  deleted: boolean
+  updatedAt: number
+}
+
+/** The session as planned when it was started. Later edits to the program leave it alone. */
+export type Plan = Pick<Day, 'name' | 'type' | 'items'>
 
 /** Synced records carry the time of their last edit. The newest edit wins. */
 export interface Workout {
@@ -64,6 +96,8 @@ export interface Workout {
   notes: string
   /** Item id to replacement exercise. `keep` carries it to later weeks. */
   swaps: Record<string, { ex: string; keep: boolean }>
+  /** Null for sessions logged before plans were stored. */
+  plan: Plan | null
   deleted: boolean
   updatedAt: number
 }
@@ -101,4 +135,5 @@ export interface State {
   settings: Settings
   workouts: Workout[]
   sets: SetLog[]
+  cycles: Cycle[]
 }

@@ -1,17 +1,22 @@
 import { useState } from 'preact/hooks'
 import { fitToGym, getExercise } from '../../shared/exercises.ts'
-import { CURRENT_BLOCK as block, carriedSwaps, estimateMinutes, nextSession, setsFor } from '../../shared/program.ts'
+import { carriedSwaps, currentBlocks, currentCycle, estimateMinutes, nextSession, planFor, setsFor } from '../../shared/program.ts'
 import { localDate, newId, showDate, target } from './format.ts'
 import { saveWorkout, useApp } from './store.ts'
 
-export function Today({ onOpen }: { onOpen: (id: string) => void }) {
+export function Today({ onOpen, onPlan }: { onOpen: (id: string) => void; onPlan: () => void }) {
   const app = useApp()
-  const next = nextSession(block, app.workouts)
-  const [pick, setPick] = useState(next ?? { week: block.weeks.length, day: block.days[0]!.id })
-  const live = app.workouts.filter((w) => !w.deleted && w.block === block.id)
-  const day = block.days.find((d) => d.id === pick.day)!
-  const logged = live.find((w) => w.week === pick.week && w.day === pick.day)
-  const unfinished = live.find((w) => !w.finishedAt && w.id !== logged?.id)
+  const cycle = currentCycle(app.cycles)
+  const blocks = currentBlocks(app.cycles)
+  const next = nextSession(blocks, app.workouts)
+  const end = blocks.at(-1)!
+  const [pick, setPick] = useState(next ?? { block: end.id, week: end.weeks.length, day: end.days[0]!.id })
+  const block = blocks.find((b) => b.id === pick.block) ?? end
+  const all = app.workouts.filter((w) => !w.deleted)
+  const live = all.filter((w) => w.block === block.id)
+  const day = block.days.find((d) => d.id === pick.day) ?? block.days[0]!
+  const logged = live.find((w) => w.week === pick.week && w.day === day.id)
+  const unfinished = all.find((w) => !w.finishedAt && w.id !== logged?.id)
   const swaps = fitToGym(day.items, carriedSwaps(app.workouts, block.id, day.id), app.settings.equipment)
   const full = estimateMinutes(block, day, pick.week)
   const short = estimateMinutes(block, day, pick.week, false)
@@ -20,7 +25,7 @@ export function Today({ onOpen }: { onOpen: (id: string) => void }) {
     const id = newId()
     saveWorkout({
       id, block: block.id, week: pick.week, day: day.id, date: localDate(), startedAt: Date.now(),
-      finishedAt: null, effort: null, notes: '', swaps, deleted: false, updatedAt: 0,
+      finishedAt: null, effort: null, notes: '', swaps, plan: planFor(block, day, pick.week), deleted: false, updatedAt: 0,
     })
     onOpen(id)
   }
@@ -29,6 +34,7 @@ export function Today({ onOpen }: { onOpen: (id: string) => void }) {
     <>
       <header class="top">
         <h1>{block.name} block</h1>
+        {cycle && <p>Block {blocks.indexOf(block) + 1} of {blocks.length}{block.aim && `. ${block.aim}`}</p>}
         <div class="weeks" role="group" aria-label="Week">
           {block.weeks.map((_, i) => (
             <button key={i} aria-pressed={pick.week === i + 1} onClick={() => setPick({ ...pick, week: i + 1 })}>Week {i + 1}</button>
@@ -37,7 +43,14 @@ export function Today({ onOpen }: { onOpen: (id: string) => void }) {
         <p>{block.weeks[pick.week - 1]!.note}</p>
       </header>
 
-      {!next && <p class="note">Every session in this block is logged. Your results are under History.</p>}
+      {!cycle && (
+        <button class="resume" onClick={onPlan}>
+          <span>Write a 12-week program from your goals. This starter block stays until you do.</span><b>Set goals</b>
+        </button>
+      )}
+      {!next && cycle && (
+        <button class="resume" onClick={onPlan}><span>Every session in this cycle is logged.</span><b>Plan the next one</b></button>
+      )}
       {unfinished && (
         <button class="resume" onClick={() => onOpen(unfinished.id)}>
           <span>Session still open from {showDate(unfinished.date)}</span><b>Resume</b>

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { SetLog, Settings, State, Workout } from '../shared/types.ts'
+import type { Cycle, SetLog, Settings, State, Workout } from '../shared/types.ts'
 import { DEFAULT_SETTINGS } from '../shared/exercises.ts'
 
 const MIGRATIONS = [
@@ -18,9 +18,11 @@ const MIGRATIONS = [
    CREATE INDEX sets_workout ON sets(workout);
    CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
    CREATE TABLE sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL) STRICT;`,
+  `ALTER TABLE workouts ADD COLUMN plan TEXT;
+   CREATE TABLE cycles (id TEXT PRIMARY KEY, data TEXT NOT NULL, updatedAt INTEGER NOT NULL) STRICT;`,
 ]
 
-const WORKOUT_COLS = ['id', 'block', 'week', 'day', 'date', 'startedAt', 'finishedAt', 'effort', 'notes', 'swaps', 'deleted', 'updatedAt'] as const
+const WORKOUT_COLS = ['id', 'block', 'week', 'day', 'date', 'startedAt', 'finishedAt', 'effort', 'notes', 'swaps', 'plan', 'deleted', 'updatedAt'] as const
 const SET_COLS = ['id', 'workout', 'item', 'ex', 'n', 'weight', 'reps', 'seconds', 'rir', 'deleted', 'updatedAt'] as const
 
 /** Insert, or overwrite only when the incoming edit is at least as new. */
@@ -43,6 +45,8 @@ export function openStore(file: string) {
   const putWorkout = db.prepare(upsert('workouts', WORKOUT_COLS))
   const putSet = db.prepare(upsert('sets', SET_COLS))
 
+  const putCycle = db.prepare(upsert('cycles', ['id', 'data', 'updatedAt']))
+
   const getKv = (key: string): string | null =>
     (db.prepare('SELECT value FROM kv WHERE key = ?').get(key) as { value: string } | undefined)?.value ?? null
   const setKv = (key: string, value: string) =>
@@ -55,20 +59,22 @@ export function openStore(file: string) {
     saveSettings: (s: Settings) => setKv('settings', JSON.stringify(s)),
     getState(): State {
       const workouts = db.prepare('SELECT * FROM workouts').all().map((r) => ({
-        ...r, swaps: JSON.parse(r.swaps as string), deleted: !!r.deleted,
+        ...r, swaps: JSON.parse(r.swaps as string), plan: r.plan && JSON.parse(r.plan as string), deleted: !!r.deleted,
       })) as unknown as Workout[]
       const sets = db.prepare('SELECT * FROM sets').all().map((r) => ({ ...r, deleted: !!r.deleted })) as unknown as SetLog[]
-      return { settings: getSettings(), workouts, sets }
+      const cycles = db.prepare('SELECT data FROM cycles').all().map((r) => JSON.parse(r.data as string) as Cycle)
+      return { settings: getSettings(), workouts, sets, cycles }
     },
-    sync(workouts: Workout[], sets: SetLog[]) {
+    sync(workouts: Workout[], sets: SetLog[], cycles: Cycle[] = []) {
       db.exec('BEGIN IMMEDIATE')
       try {
         for (const w of workouts) {
-          putWorkout.run(w.id, w.block, w.week, w.day, w.date, w.startedAt, w.finishedAt, w.effort, w.notes, JSON.stringify(w.swaps), +w.deleted, w.updatedAt)
+          putWorkout.run(w.id, w.block, w.week, w.day, w.date, w.startedAt, w.finishedAt, w.effort, w.notes, JSON.stringify(w.swaps), w.plan && JSON.stringify(w.plan), +w.deleted, w.updatedAt)
         }
         for (const s of sets) {
           putSet.run(s.id, s.workout, s.item, s.ex, s.n, s.weight, s.reps, s.seconds, s.rir, +s.deleted, s.updatedAt)
         }
+        for (const c of cycles) putCycle.run(c.id, JSON.stringify(c), c.updatedAt)
         db.exec('COMMIT')
       } catch (e) {
         db.exec('ROLLBACK')

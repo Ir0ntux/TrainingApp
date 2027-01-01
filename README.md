@@ -2,12 +2,14 @@
 
 A self-hosted app for planning and logging strength, conditioning and mobility work from your phone. It runs on your own server, and your data stays there.
 
-**Status: early.** You can follow a 4-week starter block and log every set. Writing programs from your goals, adjusting a session to the time you have, and progress charts are planned next.
+**Status: early.** You can write a 12-week program from your goals and log every set. Adjusting a session to the time you have and progress charts are planned next.
 
 ## What works now
 
 - Tick the equipment you own. Anything you don't have is replaced with an exercise you can do.
-- A 4-week Return block for people coming back from time off: three lifting days and two conditioning days a week.
+- Rank your goals, then pick training days and session length. The app drafts a 12-week cycle in three blocks for you to check and edit.
+- Get a weight for each lift from what you logged last time, with the reason shown.
+- Or follow the 4-week starter block for coming back after time off.
 - Log weight, reps and reps left in reserve, with last time's numbers in view and a rest timer.
 - Swap an exercise for one session or for the rest of the block.
 - Keep logging when the connection drops. Entries are sent when the server is back.
@@ -45,6 +47,18 @@ sudo tailscale serve --bg 8080
 It prints an `https://` address that only your own devices can reach. The machine name in that address appears in public certificate logs, so choose a name you don't mind being seen. Open the address on your phone and add it to your home screen.
 
 Pick one address and stay with it. Entries waiting on the phone belong to the address they were logged at.
+
+## How programs are written
+
+Programs come from fixed rules, not an AI model, so the same answers always give the same program.
+
+- **Goals** are ranked. Higher goals get first claim on the time left after the main lifts.
+- **Weeks** run in blocks of four. The fourth week is lighter.
+- **Main lifts** stay for the whole cycle. Accessory exercises change between blocks.
+- **Weight goes up** when every set reaches the top of the rep range at the planned effort. It drops about 7% after two sessions in a row that were harder than planned.
+- **Dumbbell gaps** are respected. If the next pair is too big a jump, the app asks for more reps instead.
+
+The rules are in `shared/generate.ts` and `shared/progress.ts`.
 
 ## Backups
 

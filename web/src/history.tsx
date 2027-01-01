@@ -1,4 +1,4 @@
-import { BLOCKS, findDay } from '../../shared/program.ts'
+import { findBlock, planOf } from '../../shared/program.ts'
 import { Plates } from './app.tsx'
 import { showDate } from './format.ts'
 import { useApp } from './store.ts'
@@ -14,7 +14,7 @@ export function History({ onOpen }: { onOpen: (id: string) => void }) {
       {!list.length && <p>Sessions appear here once you start them from Today.</p>}
       <ul class="history">
         {list.map((w) => {
-          const day = findDay(w.block, w.day)
+          const day = planOf(w, app.cycles)
           const n = counts.get(w.id) ?? 0
           const minutes = w.finishedAt ? Math.round((w.finishedAt - w.startedAt) / 60000) : 0
           return (
@@ -23,7 +23,7 @@ export function History({ onOpen }: { onOpen: (id: string) => void }) {
                 <span>
                   <b>{day?.name ?? 'Session'}</b>
                   <small>
-                    {[showDate(w.date), `${BLOCKS.find((b) => b.id === w.block)?.name ?? w.block} week ${w.week}`,
+                    {[showDate(w.date), `${findBlock(app.cycles, w.block)?.name ?? 'Block'} week ${w.week}`,
                       !w.finishedAt ? 'still open' : minutes < 240 ? `${minutes} min` : '', w.effort && `effort ${w.effort}/10`].filter(Boolean).join(', ')}
                   </small>
                   {w.notes && <small>{w.notes}</small>}

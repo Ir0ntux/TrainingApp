@@ -8,12 +8,12 @@ import { createApp } from '../server/app.ts'
 import { backup, restore } from '../server/backup.ts'
 import { openStore } from '../server/db.ts'
 import { DEFAULT_SETTINGS, EQUIPMENT, byId, fitToGym } from '../shared/exercises.ts'
-import { RETURN_BLOCK, carriedSwaps, estimateMinutes, lastSets, nextSession, setsFor } from '../shared/program.ts'
+import { RETURN_BLOCK, carriedSwaps, estimateMinutes, pastSessions, nextSession, setsFor } from '../shared/program.ts'
 import type { SetLog, Workout } from '../shared/types.ts'
 
 const workout = (o: Partial<Workout> = {}): Workout => ({
   id: 'w1', block: 'return-1', week: 1, day: 'd1', date: '2027-01-04', startedAt: 1000, finishedAt: null,
-  effort: null, notes: '', swaps: {}, deleted: false, updatedAt: 1000, ...o,
+  effort: null, notes: '', swaps: {}, plan: null, deleted: false, updatedAt: 1000, ...o,
 })
 const set = (o: Partial<SetLog> = {}): SetLog => ({
   id: 's1', workout: 'w1', item: 'd1-main', ex: 'trap-deadlift', n: 1, weight: 185, reps: 8, seconds: null,
@@ -113,9 +113,9 @@ test('paired exercises never both use the cable or both use the rack', () => {
 test('sets follow the week, and the next session follows what is done', () => {
   const main = RETURN_BLOCK.days[0]!.items[2]!
   assert.deepEqual([1, 2, 3, 4].map((w) => setsFor(RETURN_BLOCK, main, w)), [2, 3, 3, 2])
-  assert.deepEqual(nextSession(RETURN_BLOCK, []), { week: 1, day: 'd1' })
-  assert.deepEqual(nextSession(RETURN_BLOCK, [workout()]), { week: 1, day: 'd2' })
-  assert.deepEqual(nextSession(RETURN_BLOCK, [workout({ deleted: true })]), { week: 1, day: 'd1' })
+  assert.deepEqual(nextSession([RETURN_BLOCK], []), { block: 'return-1', week: 1, day: 'd1' })
+  assert.deepEqual(nextSession([RETURN_BLOCK], [workout()]), { block: 'return-1', week: 1, day: 'd2' })
+  assert.deepEqual(nextSession([RETURN_BLOCK], [workout({ deleted: true })]), { block: 'return-1', week: 1, day: 'd1' })
 })
 
 test('last time shows the latest earlier session, and kept swaps carry over', () => {
@@ -123,7 +123,7 @@ test('last time shows the latest earlier session, and kept swaps carry over', ()
   const old = workout({ id: 'w0', startedAt: 500 })
   const all = [old, workout({ swaps: { a: { ex: 'rdl', keep: true }, b: { ex: 'walk', keep: false } } }), now]
   const sets = [set({ id: 'x', workout: 'w0', weight: 135 }), set(), set({ id: 'y', workout: 'w3', weight: 300 })]
-  assert.deepEqual(lastSets('trap-deadlift', now, all, sets).map((s) => s.weight), [185])
+  assert.deepEqual(pastSessions('trap-deadlift', now, all, sets).map((p) => p.sets[0]!.weight), [185, 135])
   assert.deepEqual(carriedSwaps(all.slice(0, 2), 'return-1', 'd1'), { a: { ex: 'rdl', keep: true } })
 })
 

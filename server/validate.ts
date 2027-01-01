@@ -1,4 +1,4 @@
-import type { SetLog, Settings, Workout } from '../shared/types.ts'
+import type { Block, Cycle, Day, Goal, Item, Plan, SetLog, Settings, Workout } from '../shared/types.ts'
 import { EQUIPMENT } from '../shared/exercises.ts'
 
 export class BadInput extends Error {}
@@ -21,6 +21,72 @@ const bool = (v: unknown, what: string): boolean => (typeof v === 'boolean' ? v 
 const opt = <T>(v: unknown, read: (v: unknown) => T): T | null => (v === null ? null : read(v))
 const time = (v: unknown, what: string) => int(v, what, 0, 1e14)
 
+const DAY_SECONDS = 86400
+const maybe = <T>(v: unknown, read: (v: unknown) => T): T | undefined => (v === undefined ? undefined : read(v))
+/** Leave out absent fields, so a stored record reads back exactly as it was sent. */
+const tidy = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
+
+function parseItem(v: unknown): Item {
+  const r = obj(v, 'plan item')
+  const lo = int(r.lo, 'low target', 1, DAY_SECONDS)
+  return tidy<Item>({
+    id: id(r.id, 'plan item id'), ex: id(r.ex, 'plan exercise'), sets: int(r.sets, 'planned sets', 1, 20),
+    lo, hi: int(r.hi, 'high target', lo, DAY_SECONDS), rest: int(r.rest, 'rest', 0, 1800),
+    rir: maybe(r.rir, (x) => {
+      const [a, b] = list(x, 'effort target', 2)
+      const low = int(a, 'effort target', 0, 10)
+      return [low, int(b, 'effort target', low, 10)]
+    }),
+    pair: maybe(r.pair, (x) => id(x, 'pair')), optional: maybe(r.optional, (x) => bool(x, 'optional')),
+    fixed: maybe(r.fixed, (x) => bool(x, 'fixed')), note: maybe(r.note, (x) => str(x, 'item note', 500)),
+    why: maybe(r.why, (x) => str(x, 'item reason', 500)),
+  })
+}
+
+const dayType = (v: unknown): Day['type'] => (v === 'Lift' || v === 'Condition' ? v : fail('day type'))
+const parseItems = (v: unknown) => list(v, 'plan items', 40).map(parseItem)
+
+function parsePlan(v: unknown): Plan {
+  const r = obj(v, 'plan')
+  return { name: str(r.name, 'plan name'), type: dayType(r.type), items: parseItems(r.items) }
+}
+
+function parseBlock(v: unknown): Block {
+  const r = obj(v, 'block')
+  return tidy<Block>({
+    id: id(r.id, 'block id'), name: str(r.name, 'block name'), aim: maybe(r.aim, (x) => str(x, 'block aim', 500)),
+    weeks: list(r.weeks, 'weeks', 12).map((w) => {
+      const o = obj(w, 'week')
+      return { note: str(o.note, 'week note', 500), setChange: int(o.setChange, 'set change', -5, 5) }
+    }),
+    days: list(r.days, 'days', 7).map((d) => {
+      const o = obj(d, 'day')
+      return { id: id(o.id, 'day id'), name: str(o.name, 'day name'), type: dayType(o.type), aim: str(o.aim, 'day aim', 500), items: parseItems(o.items) }
+    }),
+  })
+}
+
+const GOALS: Goal[] = ['health', 'weight', 'rotation', 'mobility', 'strength', 'muscle']
+
+export function parseCycle(v: unknown): Cycle {
+  const r = obj(v, 'cycle')
+  const i = obj(r.inputs, 'cycle inputs')
+  return {
+    id: id(r.id, 'id'), createdAt: time(r.createdAt, 'creation time'),
+    inputs: {
+      goals: list(i.goals, 'goals', GOALS.length).map((g) => (GOALS.includes(g as Goal) ? (g as Goal) : fail('goal'))),
+      days: int(i.days, 'days per week', 2, 6), minutes: int(i.minutes, 'session length', 30, 120),
+      returning: bool(i.returning, 'training history'),
+    },
+    blocks: list(r.blocks, 'blocks', 12).map(parseBlock),
+    changes: list(r.changes, 'changes', 500).map((c) => {
+      const o = obj(c, 'change')
+      return { at: time(o.at, 'change time'), block: id(o.block, 'change block'), reason: str(o.reason, 'change reason', 500) }
+    }),
+    deleted: bool(r.deleted, 'deleted'), updatedAt: time(r.updatedAt, 'update time'),
+  }
+}
+
 export function parseWorkout(v: unknown): Workout {
   const r = obj(v, 'workout')
   const swaps: Workout['swaps'] = {}
@@ -34,6 +100,7 @@ export function parseWorkout(v: unknown): Workout {
     id: id(r.id, 'id'), block: id(r.block, 'block'), week: int(r.week, 'week', 1, 60), day: id(r.day, 'day'), date,
     startedAt: time(r.startedAt, 'start'), finishedAt: opt(r.finishedAt, (x) => time(x, 'finish')),
     effort: opt(r.effort, (x) => int(x, 'effort', 1, 10)), notes: str(r.notes, 'notes', 5000), swaps,
+    plan: r.plan === undefined ? null : opt(r.plan, parsePlan),
     deleted: bool(r.deleted, 'deleted'), updatedAt: time(r.updatedAt, 'update time'),
   }
 }
@@ -49,11 +116,12 @@ export function parseSet(v: unknown): SetLog {
   }
 }
 
-export function parseSync(v: unknown): { workouts: Workout[]; sets: SetLog[] } {
+export function parseSync(v: unknown): { workouts: Workout[]; sets: SetLog[]; cycles: Cycle[] } {
   const r = obj(v, 'request')
   return {
     workouts: list(r.workouts, 'workouts', 2000).map(parseWorkout),
     sets: list(r.sets, 'sets', 20000).map(parseSet),
+    cycles: list(r.cycles ?? [], 'cycles', 200).map(parseCycle),
   }
 }
 
