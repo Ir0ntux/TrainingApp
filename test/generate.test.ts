@@ -168,3 +168,12 @@ test('with cardio and stretching kept separate, every day lifts and two can be f
     assert.ok(minutes.every((m) => m >= 35 && m <= 45), minutes.join())
   }
 })
+
+test('without room to throw, rotation power comes from the cable and no ball is thrown', () => {
+  const inputs: Inputs = { goals: GOAL_SETS[0]!, days: 5, minutes: 45, returning: true, liftOnly: true, armDays: 2 }
+  const ids = generateBlocks('c', inputs, FULL.filter((e) => e !== 'throwing')).map((b) => b.days.flatMap((d) => d.items.map((i) => i.ex)))
+  for (const block of ids) {
+    assert.ok(block.includes('cable-turn'))
+    assert.ok(!block.some((ex) => getExercise(ex).needs.includes('throwing')))
+  }
+})

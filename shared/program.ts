@@ -55,7 +55,7 @@ export const RETURN_BLOCK: Block = {
       id: 'd4', name: 'Speed and conditioning', type: 'Condition', aim: 'Fast rotation, then intervals',
       items: [
         { id: 'd4-warm', ex: 'warm-floor', sets: 1, lo: 360, hi: 360, rest: 0, fixed: true },
-        { id: 'd4-toss', ex: 'scoop-toss', sets: 4, lo: 4, hi: 4, rest: 60, fixed: true, note: 'Light ball. Stop if throws slow down.' },
+        { id: 'd4-toss', ex: 'scoop-toss', sets: 4, lo: 4, hi: 4, rest: 60, fixed: true, note: 'Keep it light. Stop when you slow down.' },
         { id: 'd4-slam', ex: 'slam', sets: 3, lo: 5, hi: 5, rest: 60, fixed: true },
         { id: 'd4-int', ex: 'bike-interval', sets: 8, lo: 30, hi: 30, rest: 90, fixed: true, note: 'Swap to the heavy bag when you want a change.' },
         { id: 'd4-m1', ex: 'hip-9090', sets: 2, lo: 60, hi: 60, rest: 0, fixed: true },

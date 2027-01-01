@@ -18,7 +18,7 @@ export const GOALS: { id: Goal; name: string; short: string }[] = [
 /** Lower end of the weekly health guideline for moderate activity. */
 export const CARDIO_TARGET = 150
 /** Patterns a person can leave out of their program. */
-export const AVOIDABLE = [{ id: 'Carry', name: 'Carries' }, { id: 'Power', name: 'Jumps' }, { id: 'Throw', name: 'Throws' }]
+export const AVOIDABLE = [{ id: 'Carry', name: 'Carries' }, { id: 'Power', name: 'Jumps' }]
 
 export const steadyChoices = (equipment: string[]) =>
   EXERCISES.filter((e) => e.pattern === 'Steady cardio' && e.needs.every((n) => equipment.includes(n)))
@@ -86,7 +86,7 @@ function phases({ returning, goals, liftOnly, days }: Inputs): Phase[] {
       weeks: [START, FULL, FULL, LIGHTER],
     },
     {
-      name: 'Strength and speed', aim: 'Heavier main lifts, faster throws and jumps.', rir: [1, 3],
+      name: 'Strength and speed', aim: 'Heavier main lifts, faster rotation and jumps.', rir: [1, 3],
       main: heavy ? [5, 3, 5] : [4, 4, 6], second: [4, 5, 7], other: [3, 8, 10], throws: 5, steady: 50, intervals: { rounds: 10, rest: 60 },
       weeks: [START, FULL, FULL, LIGHTER],
     },
@@ -208,7 +208,7 @@ const warm = (ex: string): Draft => ({ part: 'warm', ex, sets: 1, lo: 360, hi: 3
 function power(w: Record<Goal, number>, upper: boolean, p: Phase, b: number): Draft {
   const base = { part: 'power' as const, sets: p.throws, rest: 60, fixed: true }
   if (w.rotation && upper) {
-    return { ...base, ex: b === 2 ? 'shotput-throw' : 'scoop-toss', lo: 4, hi: 4, note: 'Light ball. Stop if throws slow down.', why: 'Fast rotation goes early, while you are fresh.' }
+    return { ...base, ex: b === 2 ? 'shotput-throw' : 'scoop-toss', lo: 4, hi: 4, note: 'Keep it light. Stop when you slow down.', why: 'Fast rotation goes early, while you are fresh.' }
   }
   return upper
     ? { ...base, ex: 'chest-throw', lo: 5, hi: 5, why: 'Trains upper body speed, which fades faster than strength with age.' }
@@ -366,7 +366,7 @@ function conditionDay(kind: 'easy' | 'speed' | 'mixed', id: string, p: Phase, b:
     part: 'cardio', ex: 'bike-interval', sets: p.intervals.rounds, lo: 30, hi: 30, rest: p.intervals.rest, fixed: true,
     why: 'Short hard efforts raise fitness in little time.',
   }
-  return assemble(id, 'Speed and conditioning', 'Condition', w.rotation ? 'Fast rotation, then intervals' : 'Fast throws, then intervals',
+  return assemble(id, 'Speed and conditioning', 'Condition', w.rotation ? 'Fast rotation, then intervals' : 'Fast power work, then intervals',
     [warm('warm-floor'), ...fast, intervals, drills[0]!], extras, inputs, equipment)
 }
 

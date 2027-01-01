@@ -10,7 +10,7 @@ A self-hosted app for planning and logging strength, conditioning and mobility w
 - Rank your goals, then pick training days and session length. The app drafts a 12-week cycle in three blocks for you to check and edit.
 - Keep cardio and stretching outside your sessions if you like. Every training day is then a lifting day, and up to two can be for arms, shoulders and grip.
 - Set a weekly cardio goal of 2.5 to 6 hours. It builds up over the cycle, and walks or rides outside sessions are logged on the Today screen.
-- Leave out carries, jumps or throws if they don't suit your space.
+- No room to throw a ball? Leave that box unticked and throws become fast cable or band rotations. Carries and jumps can be left out too.
 - Get a weight for each lift from what you logged last time, with the reason shown.
 - Short on time? Pick 20, 30 or 45 minutes, before or during a session. The main lift keeps its weight and goes last. Lifts left out return later in the week only if they fit.
 - Or follow the 4-week starter block for coming back after time off.

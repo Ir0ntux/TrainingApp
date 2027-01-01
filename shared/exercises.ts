@@ -20,6 +20,8 @@ export const EQUIPMENT: { id: string; name: string }[] = [
   { id: 'treadmill', name: 'Treadmill' },
   { id: 'heavybag', name: 'Heavy bag' },
   { id: 'gripper', name: 'Grippers and grip tools' },
+  // Space counts as equipment, so anything that needs it is replaced like a missing machine.
+  { id: 'throwing', name: 'Room to throw a ball at a wall or overhead' },
 ]
 
 /** A new install starts with no equipment. Each person picks theirs on first run. */
@@ -136,10 +138,12 @@ export const EXERCISES: Exercise[] = [
   // Power
   ex('box-jump', 'Box jump, step down', 'Power', 'reps', ['plyobox'], { cue: 'Low box. Land softly and step down.' }),
   ex('squat-jump', 'Squat jump', 'Power', 'reps', []),
-  ex('chest-throw', 'Medicine ball chest throw', 'Throw', 'reps', ['medball']),
-  ex('scoop-toss', 'Rotational scoop toss', 'Throw', 'reps', ['medball'], { ...side, cue: 'Lead with the hips. Every throw fast.' }),
-  ex('shotput-throw', 'Rotational shot put throw', 'Throw', 'reps', ['medball'], side),
-  ex('slam', 'Overhead medicine ball slam', 'Throw', 'reps', ['medball']),
+  ex('cable-turn', 'Fast cable rotation', 'Throw', 'reps', ['cable'], { ...side, cue: 'Light stack. Turn fast from the hips, return slowly.' }),
+  ex('band-turn', 'Fast band rotation', 'Throw', 'reps', ['bands'], { ...side, cue: 'Light band. Turn fast from the hips, return slowly.' }),
+  ex('chest-throw', 'Medicine ball chest throw', 'Throw', 'reps', ['medball', 'throwing']),
+  ex('scoop-toss', 'Rotational scoop toss', 'Throw', 'reps', ['medball', 'throwing'], { ...side, cue: 'Lead with the hips. Every throw fast.' }),
+  ex('shotput-throw', 'Rotational shot put throw', 'Throw', 'reps', ['medball', 'throwing'], side),
+  ex('slam', 'Overhead medicine ball slam', 'Throw', 'reps', ['medball', 'throwing']),
   ex('plyo-push-up', 'Fast push-up, hands raised', 'Throw', 'reps', []),
   ex('fast-turn', 'Fast trunk turn, no weight', 'Throw', 'reps', [], side),
   // Conditioning

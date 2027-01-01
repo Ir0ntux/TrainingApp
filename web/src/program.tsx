@@ -110,7 +110,7 @@ function Questions({ start, replacing, onDraft, onCancel }: {
       </fieldset>
       <fieldset>
         <legend>Anything to leave out?</legend>
-        <div class="rir three">
+        <div class="rir two">
           {AVOIDABLE.map((a) => (
             <button key={a.id} type="button" aria-pressed={avoid.includes(a.id)}
               onClick={() => setAvoid(avoid.includes(a.id) ? avoid.filter((x) => x !== a.id) : [...avoid, a.id])}>{a.name}</button>
