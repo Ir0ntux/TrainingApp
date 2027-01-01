@@ -68,7 +68,7 @@ progress::-webkit-progress-bar { background: var(--line); }
 progress::-webkit-progress-value { background: var(--tone); }
 progress::-moz-progress-bar { background: var(--tone); }
 .session { padding-top: 14px; gap: 10px; }
-.when { color: var(--soft); }
+.when { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--soft); }
 .item { padding: 0; overflow: clip; }
 .item.active { border-color: var(--ink); }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: none; text-align: left; }
@@ -138,3 +138,6 @@ details details { border-top: 1px solid var(--line); }
 .lines button { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
 .lines small { grid-column: 1 / -1; }
 select { font: inherit; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); }
+.times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.times button { padding-inline: 4px; }
+.note p + p { margin-top: 6px; }

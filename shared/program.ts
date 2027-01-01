@@ -110,20 +110,22 @@ export function setsFor(block: Block, item: Item, week: number): number {
   return Math.max(Math.min(2, item.sets), item.sets + change)
 }
 
-/** Estimated minutes, counting work, rest and setup. */
-export function estimateMinutes(block: Block, day: Day, week: number, withOptional = true): number {
+/** Estimated minutes for a list of items, counting work, rest and setup. */
+export function itemMinutes(items: Item[], exerciseFor = (i: Item) => i.ex): number {
   let seconds = 0
-  for (const item of day.items) {
-    if (item.optional && !withOptional) continue
-    const ex = getExercise(item.ex)
+  for (const item of items) {
+    const ex = getExercise(exerciseFor(item))
     const timed = ex.kind === 'time' || ex.kind === 'carry'
     const work = (timed ? item.hi : item.hi * 4) * (ex.perSide ? 2 : 1)
     // Loaded lifts need time to change weights and do a few build-up sets.
     const setup = ex.kind === 'load' ? (item.rest >= 90 ? 240 : 60) : 20
-    seconds += setup + setsFor(block, item, week) * (work + item.rest)
+    seconds += setup + item.sets * (work + item.rest)
   }
   return Math.round(seconds / 60)
 }
+
+export const estimateMinutes = (block: Block, day: Day, week: number, withOptional = true): number =>
+  itemMinutes(planFor(block, day, week).items.filter((i) => withOptional || !i.optional))
 
 /** The first session not yet started, in order. Null once every block is complete. */
 export function nextSession(blocks: Block[], workouts: Workout[]): { block: string; week: number; day: string } | null {

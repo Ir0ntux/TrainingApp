@@ -2,13 +2,14 @@
 
 A self-hosted app for planning and logging strength, conditioning and mobility work from your phone. It runs on your own server, and your data stays there.
 
-**Status: early.** You can write a 12-week program from your goals and log every set. Adjusting a session to the time you have and progress charts are planned next.
+**Status: early.** You can write a 12-week program from your goals, fit a session to the time you have, and log every set. Progress charts are planned next.
 
 ## What works now
 
 - Tick the equipment you own. Anything you don't have is replaced with an exercise you can do.
 - Rank your goals, then pick training days and session length. The app drafts a 12-week cycle in three blocks for you to check and edit.
 - Get a weight for each lift from what you logged last time, with the reason shown.
+- Short on time? Pick 20, 30 or 45 minutes, before or during a session. The main lift keeps its weight and goes last. Lifts left out return later in the week only if they fit.
 - Or follow the 4-week starter block for coming back after time off.
 - Log weight, reps and reps left in reserve, with last time's numbers in view and a rest timer.
 - Swap an exercise for one session or for the rest of the block.
@@ -58,7 +59,7 @@ Programs come from fixed rules, not an AI model, so the same answers always give
 - **Weight goes up** when every set reaches the top of the rep range at the planned effort. It drops about 7% after two sessions in a row that were harder than planned.
 - **Dumbbell gaps** are respected. If the next pair is too big a jump, the app asks for more reps instead.
 
-The rules are in `shared/generate.ts` and `shared/progress.ts`.
+The rules are in `shared/generate.ts`, `shared/progress.ts` and `shared/shorten.ts`.
 
 ## Backups
 

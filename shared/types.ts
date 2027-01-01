@@ -79,7 +79,12 @@ export interface Cycle {
 }
 
 /** The session as planned when it was started. Later edits to the program leave it alone. */
-export type Plan = Pick<Day, 'name' | 'type' | 'items'>
+export interface Plan extends Pick<Day, 'name' | 'type' | 'items'> {
+  /** Minutes the session was cut to. Absent for a full session. */
+  minutes?: number
+  /** Work left out to save time. Some of it may return later in the week. */
+  left?: Item[]
+}
 
 /** Synced records carry the time of their last edit. The newest edit wins. */
 export interface Workout {
