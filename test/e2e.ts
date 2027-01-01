@@ -1,0 +1,115 @@
+/* Drives the built app in a phone-sized browser. Run `npm run build` first. */
+import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import { createApp } from '../server/app.ts'
+import { openStore } from '../server/db.ts'
+
+const shots = process.env.SHOTS
+const store = openStore(join(mkdtempSync(join(tmpdir(), 'training-e2e-')), 'a.db'))
+const dist = join(import.meta.dirname, '..', 'dist')
+const PORT = 8099
+const listen = () => createApp(store, dist).listen(PORT)
+let server = listen()
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: process.env.DARK ? 'dark' : 'light' })
+page.setDefaultTimeout(8000)
+const problems: string[] = []
+page.on('pageerror', (e) => problems.push(e.message))
+const shot = async (name: string) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }) }
+const button = (name: string | RegExp, exact = true) => page.getByRole('button', { name, exact })
+const until = async (what: string, ok: () => boolean) => {
+  for (let i = 0; i < 100; i++) { if (ok()) return; await page.waitForTimeout(100) }
+  assert.fail(`Timed out: ${what}`)
+}
+
+await page.goto(`http://localhost:${PORT}/`)
+await page.getByLabel('Password').fill('correct horse')
+await button('Set password').click()
+
+// A gym without a trap bar, so the plan has to replace it.
+await button('Select all').click()
+await page.getByLabel('Trap bar').uncheck()
+await shot('1-gym')
+await button('Save and see the plan').click()
+await page.getByText('Lower body').first().waitFor()
+await shot('2-today')
+assert.equal(await page.getByText('Trap bar deadlift').count(), 0)
+
+await button('Start session').click()
+await page.getByText('Deadlift', { exact: true }).waitFor()
+await button('Log set 1').click()
+await button(/^Box jump/).waitFor()
+for (const n of [1, 2, 3]) await button(`Log set ${n}`).click()
+await button('3').click()
+await page.getByText('Enter the weight first.').waitFor()
+await page.getByLabel('Weight, lb', { exact: true }).fill('185')
+await button('3').click()
+await page.getByText('185 lb × 8 reps, 3 left').first().waitFor()
+await page.getByRole('timer').waitFor()
+await shot('3-session')
+await until('sets on the server', () => store.getState().sets.length === 5)
+
+// Server goes away: keep logging, and survive closing and reopening the app.
+assert.ok(await page.evaluate(() => Promise.race([
+  navigator.serviceWorker.ready.then(() => true), new Promise((r) => setTimeout(r, 8000, false)),
+])), 'service worker did not install')
+const closed = new Promise((r) => server.close(r))
+server.closeAllConnections()
+await closed
+await button('3').click()
+await page.getByText(/Saved on this phone/).waitFor()
+await shot('4-offline')
+await page.reload()
+await button(/^Session still open/).click()
+await page.getByText(/Set 2/).first().waitFor()
+assert.equal(store.getState().sets.length, 5)
+
+// Server comes back.
+server = listen()
+await page.evaluate(() => dispatchEvent(new Event('online')))
+await until('offline set sent', () => store.getState().sets.length === 6)
+
+// Pair alternates between its two exercises.
+await page.getByLabel(/^Weight, lb per hand/).fill('25')
+await button('4').click()
+await button(/Pallof press/).and(page.locator('[aria-expanded=true]')).waitFor()
+
+// Correct a set, then finish.
+await button(/^Set 2.*185/).click()
+await page.getByRole('dialog').getByLabel('Weight, lb', { exact: true }).fill('190')
+await button('Save changes').click()
+await page.getByText('190 lb × 8 reps, 3 left').first().waitFor()
+await button('Finish', true).click()
+await page.getByRole('dialog').getByRole('button', { name: '6', exact: true }).click()
+await shot('5-finish')
+await page.getByRole('dialog').getByRole('button', { name: 'Finish session' }).click()
+await until('finished on the server', () => store.getState().workouts[0]?.effort === 6)
+assert.ok(store.getState().sets.some((s) => s.weight === 190))
+
+await button('History').click()
+await shot('6-history')
+await button(/Lower body/).click()
+await button('Edit notes').waitFor()
+await button('Back').click()
+
+// The same session next week shows last time's numbers.
+await button('Today').click()
+await button('Week 2').click()
+await button(/^Lower body/).click()
+await button('Start session').click()
+await button(/^Deadlift/).click()
+await page.getByText(/Last time: 185 lb × 8 reps, 3 left \/ 190 lb/).waitFor()
+await shot('7-last-time')
+
+const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+assert.ok(wide <= 0, `Page is ${wide}px too wide`)
+assert.deepEqual(problems, [])
+await browser.close()
+server.closeAllConnections()
+server.close()
+store.close()
+console.log('End-to-end check passed')

@@ -1,0 +1,143 @@
+import type { Block, Day, Item, SetLog, Workout } from './types.ts'
+import { getExercise } from './exercises.ts'
+
+const EASY: [number, number] = [3, 4]
+
+/** Weeks 1-4 of the first macro cycle, entered by hand. */
+export const RETURN_BLOCK: Block = {
+  id: 'return-1',
+  name: 'Return',
+  weeks: [
+    { note: 'Find comfortable starting weights. One set fewer on the lifts.', setChange: -1 },
+    { note: 'Full sets. Add weight only where last week felt easy.', setChange: 0 },
+    { note: 'Full sets. Same effort, slightly more work if it is there.', setChange: 0 },
+    { note: 'Lighter week. One set fewer, same weights as last week.', setChange: -1 },
+  ],
+  days: [
+    {
+      id: 'd1', name: 'Lower body', type: 'Lift', aim: 'Hinge strength, legs and trunk',
+      items: [
+        { id: 'd1-warm', ex: 'warm-bike', sets: 1, lo: 360, hi: 360, rest: 0, fixed: true },
+        { id: 'd1-jump', ex: 'box-jump', sets: 3, lo: 3, hi: 3, rest: 45, fixed: true },
+        { id: 'd1-main', ex: 'trap-deadlift', sets: 3, lo: 6, hi: 8, rir: EASY, rest: 150 },
+        { id: 'd1-a1', ex: 'step-up', sets: 3, lo: 8, hi: 10, rir: EASY, rest: 45, pair: 'A' },
+        { id: 'd1-a2', ex: 'pallof', sets: 3, lo: 8, hi: 10, rir: EASY, rest: 45, pair: 'A' },
+        { id: 'd1-grip', ex: 'gripper', sets: 3, lo: 6, hi: 10, rir: EASY, rest: 45, optional: true },
+        { id: 'd1-m1', ex: 'hip-9090', sets: 1, lo: 120, hi: 120, rest: 0, fixed: true },
+        { id: 'd1-m2', ex: 'couch-stretch', sets: 1, lo: 60, hi: 60, rest: 0, fixed: true },
+      ],
+    },
+    {
+      id: 'd2', name: 'Easy conditioning', type: 'Condition', aim: 'Aerobic base and a longer mobility session',
+      items: [
+        { id: 'd2-bike', ex: 'bike-steady', sets: 1, lo: 1500, hi: 1800, rest: 0, fixed: true },
+        { id: 'd2-m1', ex: 'open-book', sets: 2, lo: 60, hi: 60, rest: 0, fixed: true },
+        { id: 'd2-m2', ex: 'adductor-rock', sets: 2, lo: 45, hi: 45, rest: 0, fixed: true },
+        { id: 'd2-m3', ex: 'hamstring', sets: 2, lo: 45, hi: 45, rest: 0, fixed: true },
+        { id: 'd2-m4', ex: 'deep-squat', sets: 2, lo: 60, hi: 60, rest: 15, fixed: true, optional: true },
+      ],
+    },
+    {
+      id: 'd3', name: 'Upper body', type: 'Lift', aim: 'Press, pull and upper back rotation',
+      items: [
+        { id: 'd3-warm', ex: 'warm-floor', sets: 1, lo: 360, hi: 360, rest: 0, fixed: true },
+        { id: 'd3-throw', ex: 'chest-throw', sets: 3, lo: 5, hi: 5, rest: 45, fixed: true },
+        { id: 'd3-main', ex: 'swiss-bench', sets: 3, lo: 8, hi: 10, rir: EASY, rest: 120 },
+        { id: 'd3-a1', ex: 'pulldown', sets: 3, lo: 8, hi: 12, rir: EASY, rest: 45, pair: 'A' },
+        { id: 'd3-a2', ex: 'hk-db-press', sets: 3, lo: 8, hi: 10, rir: EASY, rest: 45, pair: 'A' },
+        { id: 'd3-b1', ex: 'cable-row', sets: 3, lo: 10, hi: 12, rir: EASY, rest: 45, pair: 'B' },
+        { id: 'd3-b2', ex: 'ez-curl', sets: 3, lo: 10, hi: 12, rir: EASY, rest: 45, pair: 'B', optional: true },
+        { id: 'd3-m1', ex: 'open-book', sets: 1, lo: 60, hi: 60, rest: 0, fixed: true },
+        { id: 'd3-m2', ex: 'lat-stretch', sets: 1, lo: 60, hi: 60, rest: 0, fixed: true },
+      ],
+    },
+    {
+      id: 'd4', name: 'Speed and conditioning', type: 'Condition', aim: 'Fast rotation, then intervals',
+      items: [
+        { id: 'd4-warm', ex: 'warm-floor', sets: 1, lo: 360, hi: 360, rest: 0, fixed: true },
+        { id: 'd4-toss', ex: 'scoop-toss', sets: 4, lo: 4, hi: 4, rest: 60, fixed: true, note: 'Light ball. Stop if throws slow down.' },
+        { id: 'd4-slam', ex: 'slam', sets: 3, lo: 5, hi: 5, rest: 60, fixed: true },
+        { id: 'd4-int', ex: 'bike-interval', sets: 8, lo: 30, hi: 30, rest: 90, fixed: true, note: 'Swap to the heavy bag when you want a change.' },
+        { id: 'd4-m1', ex: 'hip-9090', sets: 2, lo: 60, hi: 60, rest: 0, fixed: true },
+        { id: 'd4-m2', ex: 'couch-stretch', sets: 1, lo: 60, hi: 60, rest: 0, fixed: true },
+        { id: 'd4-m3', ex: 'open-book', sets: 1, lo: 60, hi: 60, rest: 0, fixed: true, optional: true },
+      ],
+    },
+    {
+      id: 'd5', name: 'Full body', type: 'Lift', aim: 'Squat, overhead press, pull and carry',
+      items: [
+        { id: 'd5-warm', ex: 'warm-bike', sets: 1, lo: 360, hi: 360, rest: 0, fixed: true },
+        { id: 'd5-main', ex: 'back-squat', sets: 3, lo: 6, hi: 8, rir: EASY, rest: 150 },
+        { id: 'd5-press', ex: 'log-press', sets: 3, lo: 6, hi: 8, rir: EASY, rest: 90 },
+        { id: 'd5-a1', ex: 'band-pull-up', sets: 3, lo: 5, hi: 8, rir: EASY, rest: 45, pair: 'A' },
+        { id: 'd5-a2', ex: 'dead-bug', sets: 3, lo: 6, hi: 8, rest: 45, pair: 'A' },
+        { id: 'd5-carry', ex: 'trap-carry', sets: 3, lo: 30, hi: 40, rest: 75, optional: true },
+        { id: 'd5-m1', ex: 'adductor-rock', sets: 1, lo: 60, hi: 60, rest: 0, fixed: true },
+        { id: 'd5-m2', ex: 'lat-stretch', sets: 1, lo: 60, hi: 60, rest: 0, fixed: true },
+      ],
+    },
+  ],
+}
+
+export const BLOCKS: Block[] = [RETURN_BLOCK]
+export const CURRENT_BLOCK = RETURN_BLOCK
+
+export function findDay(blockId: string, dayId: string): Day | undefined {
+  return BLOCKS.find((b) => b.id === blockId)?.days.find((d) => d.id === dayId)
+}
+
+/** Sets for an item in a given week (1-based). Never below two unless planned that way. */
+export function setsFor(block: Block, item: Item, week: number): number {
+  if (item.fixed) return item.sets
+  const change = block.weeks[week - 1]?.setChange ?? 0
+  return Math.max(Math.min(2, item.sets), item.sets + change)
+}
+
+/** Estimated minutes, counting work, rest and setup. */
+export function estimateMinutes(block: Block, day: Day, week: number, withOptional = true): number {
+  let seconds = 0
+  for (const item of day.items) {
+    if (item.optional && !withOptional) continue
+    const ex = getExercise(item.ex)
+    const timed = ex.kind === 'time' || ex.kind === 'carry'
+    const work = (timed ? item.hi : item.hi * 4) * (ex.perSide ? 2 : 1)
+    // Loaded lifts need time to change weights and do a few build-up sets.
+    const setup = ex.kind === 'load' ? (item.rest >= 90 ? 240 : 60) : 20
+    seconds += setup + setsFor(block, item, week) * (work + item.rest)
+  }
+  return Math.round(seconds / 60)
+}
+
+/** The first session of the block not yet done, in order. Null once the block is complete. */
+export function nextSession(block: Block, workouts: Workout[]): { week: number; day: string } | null {
+  const done = new Set(
+    workouts.filter((w) => !w.deleted && w.block === block.id).map((w) => `${w.week}:${w.day}`),
+  )
+  for (let week = 1; week <= block.weeks.length; week++) {
+    for (const d of block.days) if (!done.has(`${week}:${d.id}`)) return { week, day: d.id }
+  }
+  return null
+}
+
+/** Swaps marked to keep, taken from the latest earlier session of the same day. */
+export function carriedSwaps(workouts: Workout[], blockId: string, day: string): Workout['swaps'] {
+  const last = workouts
+    .filter((w) => !w.deleted && w.block === blockId && w.day === day)
+    .sort((a, b) => b.startedAt - a.startedAt)[0]
+  return Object.fromEntries(Object.entries(last?.swaps ?? {}).filter(([, s]) => s.keep))
+}
+
+/** Sets from the most recent earlier workout that included this exercise. */
+export function lastSets(ex: string, before: Workout, workouts: Workout[], sets: SetLog[]): SetLog[] {
+  const when = new Map(workouts.filter((w) => !w.deleted).map((w) => [w.id, w.startedAt]))
+  let best = -1
+  let bestId = ''
+  for (const s of sets) {
+    const t = when.get(s.workout)
+    if (s.ex !== ex || s.deleted || t === undefined || s.workout === before.id) continue
+    if (t < before.startedAt && t > best) { best = t; bestId = s.workout }
+  }
+  return sets
+    .filter((s) => s.workout === bestId && s.ex === ex && !s.deleted)
+    .sort((a, b) => a.n - b.n)
+}

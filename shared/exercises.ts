@@ -1,0 +1,187 @@
+import type { Exercise, Item, Settings, Workout } from './types.ts'
+
+export const EQUIPMENT: { id: string; name: string }[] = [
+  { id: 'rack', name: 'Squat rack' },
+  { id: 'cable', name: 'Adjustable cable' },
+  { id: 'pulldown', name: 'Lat pulldown' },
+  { id: 'pullup', name: 'Pull-up bar' },
+  { id: 'bench', name: 'Bench' },
+  { id: 'barbell', name: 'Olympic bar' },
+  { id: 'trapbar', name: 'Trap bar' },
+  { id: 'swissbar', name: 'Swiss bar' },
+  { id: 'thickbar', name: 'Thick bar' },
+  { id: 'log', name: 'Strongman log' },
+  { id: 'ezbar', name: 'EZ curl bar' },
+  { id: 'dumbbells', name: 'Dumbbells' },
+  { id: 'bands', name: 'Bands' },
+  { id: 'plyobox', name: 'Plyo boxes' },
+  { id: 'medball', name: 'Medicine balls' },
+  { id: 'bike', name: 'Air bike' },
+  { id: 'heavybag', name: 'Heavy bag' },
+  { id: 'gripper', name: 'Grippers and grip tools' },
+]
+
+/** A new install starts with no equipment. Each person picks theirs on first run. */
+export const DEFAULT_SETTINGS: Settings = {
+  ready: false,
+  unit: 'lb',
+  smallestPlate: 2.5,
+  dumbbells: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50],
+  stackStep: 5,
+  equipment: [],
+}
+
+type Extra = Partial<Omit<Exercise, 'id' | 'name' | 'pattern' | 'kind' | 'needs'>>
+const ex = (
+  id: string, name: string, pattern: string, kind: Exercise['kind'], needs: string[], extra: Extra = {},
+): Exercise => ({ id, name, pattern, kind, needs, ...extra })
+
+const bar: Extra = { loadOn: 'bar' }
+const db: Extra = { loadOn: 'dumbbell' }
+const stack: Extra = { loadOn: 'stack' }
+const side: Extra = { perSide: true }
+
+export const EXERCISES: Exercise[] = [
+  // Hinge
+  ex('trap-deadlift', 'Trap bar deadlift', 'Hinge', 'load', ['trapbar'], { ...bar, cue: 'Push the floor away and finish tall.' }),
+  ex('deadlift', 'Deadlift', 'Hinge', 'load', ['barbell'], bar),
+  ex('rdl', 'Romanian deadlift', 'Hinge', 'load', ['barbell'], bar),
+  ex('db-rdl', 'Dumbbell Romanian deadlift', 'Hinge', 'load', ['dumbbells'], db),
+  ex('hip-thrust', 'Barbell hip thrust', 'Hinge', 'load', ['barbell', 'bench'], bar),
+  ex('pull-through', 'Cable pull-through', 'Hinge', 'load', ['cable'], stack),
+  ex('hip-bridge', 'Single-leg hip bridge', 'Hinge', 'reps', [], side),
+  // Squat
+  ex('back-squat', 'Back squat', 'Squat', 'load', ['barbell', 'rack'], { ...bar, cue: 'Own the bottom position before adding weight.' }),
+  ex('front-squat', 'Front squat', 'Squat', 'load', ['barbell', 'rack'], bar),
+  ex('box-squat', 'Box squat', 'Squat', 'load', ['barbell', 'rack', 'plyobox'], bar),
+  ex('goblet-squat', 'Goblet squat', 'Squat', 'load', ['dumbbells'], db),
+  ex('trap-squat', 'Trap bar squat, high handles', 'Squat', 'load', ['trapbar'], bar),
+  ex('bw-squat', 'Slow bodyweight squat', 'Squat', 'reps', []),
+  // Single leg
+  ex('step-up', 'Dumbbell step-up', 'Single leg', 'load', ['dumbbells', 'plyobox'], { ...db, ...side, cue: 'Drive through the top foot, no push from the floor.' }),
+  ex('split-squat', 'Dumbbell split squat', 'Single leg', 'load', ['dumbbells'], { ...db, ...side }),
+  ex('rfe-split-squat', 'Rear-foot-elevated split squat', 'Single leg', 'load', ['dumbbells', 'bench'], { ...db, ...side }),
+  ex('reverse-lunge', 'Dumbbell reverse lunge', 'Single leg', 'load', ['dumbbells'], { ...db, ...side }),
+  ex('sl-rdl', 'Single-leg dumbbell deadlift', 'Single leg', 'load', ['dumbbells'], { ...db, ...side }),
+  ex('bw-split-squat', 'Bodyweight split squat', 'Single leg', 'reps', [], side),
+  // Horizontal push
+  ex('swiss-bench', 'Swiss bar bench press', 'Push', 'load', ['swissbar', 'rack', 'bench'], { ...bar, cue: 'Shoulder blades pinned, neutral grip.' }),
+  ex('bench', 'Bench press', 'Push', 'load', ['barbell', 'rack', 'bench'], bar),
+  ex('db-bench', 'Dumbbell bench press', 'Push', 'load', ['dumbbells', 'bench'], db),
+  ex('cable-press', 'One-arm cable press', 'Push', 'load', ['cable'], { ...stack, ...side }),
+  ex('push-up', 'Push-up', 'Push', 'reps', []),
+  // Overhead
+  ex('log-press', 'Log press', 'Overhead press', 'load', ['log', 'rack'], { loadOn: 'bar', cue: 'Light. Press from the rack, ribs down.' }),
+  ex('hk-db-press', 'Half-kneeling dumbbell press', 'Overhead press', 'load', ['dumbbells'], { ...db, ...side, cue: 'Squeeze the glute of the down knee.' }),
+  ex('swiss-ohp', 'Swiss bar overhead press', 'Overhead press', 'load', ['swissbar', 'rack'], bar),
+  ex('ohp', 'Overhead press', 'Overhead press', 'load', ['barbell', 'rack'], bar),
+  ex('pike-push-up', 'Pike push-up', 'Overhead press', 'reps', []),
+  // Vertical pull
+  ex('pulldown', 'Lat pulldown', 'Vertical pull', 'load', ['pulldown'], stack),
+  ex('pull-up', 'Pull-up', 'Vertical pull', 'reps', ['pullup']),
+  ex('band-pull-up', 'Band-assisted pull-up', 'Vertical pull', 'reps', ['pullup', 'bands'], { cue: 'Pick a band that leaves 3 good reps.' }),
+  ex('chin-up', 'Chin-up', 'Vertical pull', 'reps', ['pullup']),
+  ex('band-pulldown', 'Band pulldown', 'Vertical pull', 'reps', ['bands']),
+  ex('lat-slide', 'Floor lat slide', 'Vertical pull', 'reps', []),
+  // Row
+  ex('cable-row', 'One-arm cable row', 'Row', 'load', ['cable'], { ...stack, ...side, cue: 'Let the trunk turn with the reach, then pull it back.' }),
+  ex('db-row', 'One-arm dumbbell row', 'Row', 'load', ['dumbbells', 'bench'], { ...db, ...side }),
+  ex('bb-row', 'Barbell row', 'Row', 'load', ['barbell'], bar),
+  ex('chest-row', 'Chest-supported dumbbell row', 'Row', 'load', ['dumbbells', 'bench'], db),
+  ex('band-row', 'Band row', 'Row', 'reps', ['bands']),
+  ex('prone-row', 'Face-down floor row', 'Row', 'reps', []),
+  // Trunk
+  ex('pallof', 'Half-kneeling Pallof press', 'Trunk', 'load', ['cable'], { ...stack, ...side, cue: 'Hold 2 seconds with arms long.' }),
+  ex('band-pallof', 'Band Pallof press', 'Trunk', 'reps', ['bands'], side),
+  ex('cable-lift', 'Half-kneeling cable lift', 'Trunk', 'load', ['cable'], { ...stack, ...side }),
+  ex('cable-chop', 'Half-kneeling cable chop', 'Trunk', 'load', ['cable'], { ...stack, ...side }),
+  ex('dead-bug', 'Dead bug', 'Trunk', 'reps', [], side),
+  ex('side-plank', 'Side plank', 'Trunk', 'time', [], side),
+  // Arms and grip
+  ex('ez-curl', 'EZ bar curl', 'Arms', 'load', ['ezbar'], bar),
+  ex('db-curl', 'Dumbbell curl', 'Arms', 'load', ['dumbbells'], db),
+  ex('triceps', 'Cable triceps pressdown', 'Arms', 'load', ['cable'], stack),
+  ex('face-pull', 'Cable face pull', 'Arms', 'load', ['cable'], stack),
+  ex('band-curl', 'Band curl', 'Arms', 'reps', ['bands']),
+  ex('close-push-up', 'Close-grip push-up', 'Arms', 'reps', []),
+  ex('gripper', 'Gripper close', 'Grip', 'reps', ['gripper'], side),
+  ex('thick-hold', 'Thick bar hold', 'Grip', 'carry', ['thickbar', 'rack'], { loadOn: 'bar' }),
+  ex('dead-hang', 'Dead hang', 'Grip', 'time', ['pullup']),
+  ex('towel-squeeze', 'Rolled towel squeeze', 'Grip', 'reps', [], side),
+  // Carry
+  ex('trap-carry', 'Trap bar carry', 'Carry', 'carry', ['trapbar'], { loadOn: 'bar', cue: 'Tall posture, quick short steps.' }),
+  ex('db-carry', 'Dumbbell carry', 'Carry', 'carry', ['dumbbells'], db),
+  ex('suitcase-carry', 'One-arm dumbbell carry', 'Carry', 'carry', ['dumbbells'], { ...db, ...side }),
+  ex('bag-carry', 'Loaded backpack carry', 'Carry', 'carry', [], { loadOn: 'other' }),
+  // Power
+  ex('box-jump', 'Box jump, step down', 'Power', 'reps', ['plyobox'], { cue: 'Low box. Land softly and step down.' }),
+  ex('squat-jump', 'Squat jump', 'Power', 'reps', []),
+  ex('chest-throw', 'Medicine ball chest throw', 'Throw', 'reps', ['medball']),
+  ex('scoop-toss', 'Rotational scoop toss', 'Throw', 'reps', ['medball'], { ...side, cue: 'Lead with the hips. Every throw fast.' }),
+  ex('shotput-throw', 'Rotational shot put throw', 'Throw', 'reps', ['medball'], side),
+  ex('slam', 'Overhead medicine ball slam', 'Throw', 'reps', ['medball']),
+  ex('plyo-push-up', 'Fast push-up, hands raised', 'Throw', 'reps', []),
+  ex('fast-turn', 'Fast trunk turn, no weight', 'Throw', 'reps', [], side),
+  // Conditioning
+  ex('bike-steady', 'Air bike, steady', 'Steady cardio', 'time', ['bike'], { cue: 'You can speak in full sentences.' }),
+  ex('walk', 'Brisk walk', 'Steady cardio', 'time', []),
+  ex('bike-interval', 'Air bike interval', 'Intervals', 'time', ['bike'], { cue: 'Strong, not all-out. Spin easy during rest.' }),
+  ex('bag-interval', 'Heavy bag round', 'Intervals', 'time', ['heavybag']),
+  ex('fast-step', 'Fast high knees', 'Intervals', 'time', []),
+  // Warm-up
+  ex('warm-bike', 'Easy bike, then hip and back openers', 'Warm-up', 'time', ['bike']),
+  ex('warm-floor', 'Floor warm-up: hips, upper back, shoulders', 'Warm-up', 'time', []),
+  // Mobility
+  ex('hip-9090', '90/90 hip switches', 'Mobility', 'time', []),
+  ex('couch-stretch', 'Couch stretch', 'Mobility', 'time', [], side),
+  ex('open-book', 'Open book upper back rotation', 'Mobility', 'time', [], side),
+  ex('adductor-rock', 'Adductor rock-back', 'Mobility', 'time', [], side),
+  ex('deep-squat', 'Deep squat hold', 'Mobility', 'time', []),
+  ex('lat-stretch', 'Kneeling lat stretch', 'Mobility', 'time', []),
+  ex('hamstring', 'Active hamstring stretch', 'Mobility', 'time', [], side),
+]
+
+export const byId = new Map(EXERCISES.map((e) => [e.id, e]))
+
+export function getExercise(id: string): Exercise {
+  return byId.get(id) ?? { id, name: id, pattern: 'Other', kind: 'load', needs: [] }
+}
+
+const usable = (e: Exercise, equipment: string[]) => e.needs.every((n) => equipment.includes(n))
+
+/** Same movement pattern, and every piece of equipment is in the gym. */
+export function swapOptions(id: string, equipment: string[]): Exercise[] {
+  const { pattern } = getExercise(id)
+  return EXERCISES.filter((e) => e.pattern === pattern && e.id !== id && usable(e, equipment))
+}
+
+/** Only one person can use these at a time, so a pair cannot need the same one twice. */
+const STATIONS = ['rack', 'cable', 'pulldown', 'barbell', 'bench']
+
+/**
+ * Exercise for each item of a day, given the gym. Anything the gym cannot support is
+ * replaced with a match, preferring one that does not share a station with its partner
+ * and that is not already in the session.
+ */
+export function fitToGym(items: Item[], swaps: Workout['swaps'], equipment: string[]): Workout['swaps'] {
+  const result: Workout['swaps'] = {}
+  const chosen = new Map(items.map((i) => [i.id, swaps[i.id]?.ex ?? i.ex]))
+  for (const item of items) {
+    const want = chosen.get(item.id)!
+    const kept = swaps[item.id]
+    if (usable(getExercise(want), equipment)) {
+      if (kept) result[item.id] = kept
+      continue
+    }
+    const partner = items.find((i) => i.pair && i.pair === item.pair && i.id !== item.id)
+    const busy = partner ? getExercise(chosen.get(partner.id)!).needs : []
+    const used = new Set(chosen.values())
+    const penalty = (e: Exercise) =>
+      (e.needs.some((n) => STATIONS.includes(n) && busy.includes(n)) ? 2 : 0) + (used.has(e.id) ? 1 : 0)
+    const best = swapOptions(want, equipment).sort((a, b) => penalty(a) - penalty(b))[0]
+    if (!best) continue
+    chosen.set(item.id, best.id)
+    result[item.id] = { ex: best.id, keep: false }
+  }
+  return result
+}
