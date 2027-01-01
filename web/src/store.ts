@@ -1,12 +1,15 @@
 import { useEffect, useReducer } from 'preact/hooks'
-import type { SetLog, Settings, State, Workout } from '../../shared/types.ts'
+import type { Cycle, SetLog, Settings, State, Workout } from '../../shared/types.ts'
 import { DEFAULT_SETTINGS } from '../../shared/exercises.ts'
 
 /*
  * Every edit is written to the phone first, then sent to the server. Records stay marked
  * `dirty` on the phone until the server has accepted that exact version.
  */
-type Row = { kind: 'workout'; rec: Workout; dirty: boolean } | { kind: 'set'; rec: SetLog; dirty: boolean }
+type Row =
+  | { kind: 'workout'; rec: Workout; dirty: boolean }
+  | { kind: 'set'; rec: SetLog; dirty: boolean }
+  | { kind: 'cycle'; rec: Cycle; dirty: boolean }
 
 type Auth = 'loading' | 'setup' | 'login' | 'in' | 'unreachable'
 
@@ -16,6 +19,7 @@ export const app = {
   settings: DEFAULT_SETTINGS,
   workouts: [] as Workout[],
   sets: [] as SetLog[],
+  cycles: [] as Cycle[],
   pending: 0,
   offline: false,
   error: '',
@@ -25,10 +29,12 @@ const listeners = new Set<() => void>()
 function changed() {
   app.workouts = []
   app.sets = []
+  app.cycles = []
   app.pending = 0
   for (const r of rows.values()) {
     if (r.kind === 'workout') app.workouts.push(r.rec)
-    else app.sets.push(r.rec)
+    else if (r.kind === 'set') app.sets.push(r.rec)
+    else app.cycles.push(r.rec)
     if (r.dirty) app.pending++
   }
   for (const l of listeners) l()
@@ -38,6 +44,8 @@ export function useApp() {
   useEffect(() => {
     const l = () => force(undefined as never)
     listeners.add(l)
+    // Effects run after the first paint, so catch anything that changed before this listener existed.
+    l()
     return () => { listeners.delete(l) }
   }, [])
   return app
@@ -114,6 +122,8 @@ export const saveWorkout = (w: Workout) =>
   save({ kind: 'workout', rec: { ...w, updatedAt: stamp(w.updatedAt) }, dirty: true })
 export const saveSet = (s: SetLog) =>
   save({ kind: 'set', rec: { ...s, updatedAt: stamp(s.updatedAt) }, dirty: true })
+export const saveCycle = (c: Cycle) =>
+  save({ kind: 'cycle', rec: { ...c, updatedAt: stamp(c.updatedAt) }, dirty: true })
 
 let sending = false
 export async function flush(): Promise<void> {
@@ -125,6 +135,7 @@ export async function flush(): Promise<void> {
     await api('POST', '/api/sync', {
       workouts: batch.filter((r) => r.kind === 'workout').map((r) => r.rec),
       sets: batch.filter((r) => r.kind === 'set').map((r) => r.rec),
+      cycles: batch.filter((r) => r.kind === 'cycle').map((r) => r.rec),
     })
     sent = true
     // An entry edited while the request was in flight stays marked for the next one.
@@ -147,6 +158,7 @@ async function pull() {
   const incoming = new Map<string, Row>([
     ...state.workouts.map((rec): [string, Row] => [rec.id, { kind: 'workout', rec, dirty: false }]),
     ...state.sets.map((rec): [string, Row] => [rec.id, { kind: 'set', rec, dirty: false }]),
+    ...state.cycles.map((rec): [string, Row] => [rec.id, { kind: 'cycle', rec, dirty: false }]),
   ])
   for (const [id, mine] of rows) {
     const theirs = incoming.get(id)

@@ -1,4 +1,4 @@
-import type { Block, Day, Item, SetLog, Workout } from './types.ts'
+import type { Block, Cycle, Day, Item, Plan, SetLog, Workout } from './types.ts'
 import { getExercise } from './exercises.ts'
 
 const EASY: [number, number] = [3, 4]
@@ -79,12 +79,29 @@ export const RETURN_BLOCK: Block = {
   ],
 }
 
-export const BLOCKS: Block[] = [RETURN_BLOCK]
-export const CURRENT_BLOCK = RETURN_BLOCK
+/** The newest cycle is the one being trained. */
+export const currentCycle = (cycles: Cycle[]): Cycle | undefined =>
+  cycles.filter((c) => !c.deleted).sort((a, b) => b.createdAt - a.createdAt)[0]
 
-export function findDay(blockId: string, dayId: string): Day | undefined {
-  return BLOCKS.find((b) => b.id === blockId)?.days.find((d) => d.id === dayId)
+/** Blocks to train now: the current cycle, or the starter block when there is none. */
+export const currentBlocks = (cycles: Cycle[]): Block[] => currentCycle(cycles)?.blocks ?? [RETURN_BLOCK]
+
+/** Any block, including those of finished or replaced cycles, which old sessions refer to. */
+export const findBlock = (cycles: Cycle[], id: string): Block | undefined =>
+  [RETURN_BLOCK, ...cycles.flatMap((c) => c.blocks)].find((b) => b.id === id)
+
+/** What a logged session planned. Sessions stored without a plan use the program they came from. */
+export function planOf(w: Workout, cycles: Cycle[]): Plan | undefined {
+  if (w.plan) return w.plan
+  const block = findBlock(cycles, w.block)
+  const day = block?.days.find((d) => d.id === w.day)
+  return block && day && planFor(block, day, w.week)
 }
+
+/** A day as it is to be done in one particular week, with that week's set counts. */
+export const planFor = (block: Block, day: Day, week: number): Plan => ({
+  name: day.name, type: day.type, items: day.items.map((i) => ({ ...i, sets: setsFor(block, i, week) })),
+})
 
 /** Sets for an item in a given week (1-based). Never below two unless planned that way. */
 export function setsFor(block: Block, item: Item, week: number): number {
@@ -108,13 +125,15 @@ export function estimateMinutes(block: Block, day: Day, week: number, withOption
   return Math.round(seconds / 60)
 }
 
-/** The first session of the block not yet done, in order. Null once the block is complete. */
-export function nextSession(block: Block, workouts: Workout[]): { week: number; day: string } | null {
+/** The first session not yet started, in order. Null once every block is complete. */
+export function nextSession(blocks: Block[], workouts: Workout[]): { block: string; week: number; day: string } | null {
   const done = new Set(
-    workouts.filter((w) => !w.deleted && w.block === block.id).map((w) => `${w.week}:${w.day}`),
+    workouts.filter((w) => !w.deleted).map((w) => `${w.block}:${w.week}:${w.day}`),
   )
-  for (let week = 1; week <= block.weeks.length; week++) {
-    for (const d of block.days) if (!done.has(`${week}:${d.id}`)) return { week, day: d.id }
+  for (const block of blocks) {
+    for (let week = 1; week <= block.weeks.length; week++) {
+      for (const d of block.days) if (!done.has(`${block.id}:${week}:${d.id}`)) return { block: block.id, week, day: d.id }
+    }
   }
   return null
 }
@@ -127,17 +146,17 @@ export function carriedSwaps(workouts: Workout[], blockId: string, day: string):
   return Object.fromEntries(Object.entries(last?.swaps ?? {}).filter(([, s]) => s.keep))
 }
 
-/** Sets from the most recent earlier workout that included this exercise. */
-export function lastSets(ex: string, before: Workout, workouts: Workout[], sets: SetLog[]): SetLog[] {
-  const when = new Map(workouts.filter((w) => !w.deleted).map((w) => [w.id, w.startedAt]))
-  let best = -1
-  let bestId = ''
+/** Earlier sessions that included this exercise, newest first. */
+export function pastSessions(ex: string, before: Workout, workouts: Workout[], sets: SetLog[]): { at: number; sets: SetLog[] }[] {
+  const when = new Map(
+    workouts.filter((w) => !w.deleted && w.id !== before.id && w.startedAt < before.startedAt).map((w) => [w.id, w.startedAt]),
+  )
+  const found = new Map<string, SetLog[]>()
   for (const s of sets) {
-    const t = when.get(s.workout)
-    if (s.ex !== ex || s.deleted || t === undefined || s.workout === before.id) continue
-    if (t < before.startedAt && t > best) { best = t; bestId = s.workout }
+    if (s.ex !== ex || s.deleted || !when.has(s.workout)) continue
+    found.set(s.workout, [...(found.get(s.workout) ?? []), s])
   }
-  return sets
-    .filter((s) => s.workout === bestId && s.ex === ex && !s.deleted)
-    .sort((a, b) => a.n - b.n)
+  return [...found]
+    .map(([id, list]) => ({ at: when.get(id)!, sets: list.sort((a, b) => a.n - b.n) }))
+    .sort((a, b) => b.at - a.at)
 }

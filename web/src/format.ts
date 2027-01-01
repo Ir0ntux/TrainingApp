@@ -1,4 +1,4 @@
-import type { Exercise, Item, SetLog, Settings } from '../../shared/types.ts'
+import type { Exercise, Item, SetLog } from '../../shared/types.ts'
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 
@@ -26,19 +26,6 @@ export function showSet(s: SetLog, unit: string): string {
     s.seconds !== null ? clock(s.seconds) : '',
   ].filter(Boolean)
   return parts.join(' × ') + (s.rir !== null ? `, ${s.rir === 5 ? '5+' : s.rir} left` : '')
-}
-
-/** Next weight up or down that this gym can actually load. */
-export function stepWeight(w: number | null, dir: 1 | -1, ex: Exercise, g: Settings): number {
-  const round = (n: number) => Math.round(n * 100) / 100
-  if (ex.loadOn === 'dumbbell' && g.dumbbells.length) {
-    const all = g.dumbbells
-    if (w === null) return all[0]!
-    return (dir > 0 ? all.find((d) => d > w) : all.findLast((d) => d < w)) ?? w
-  }
-  const step = ex.loadOn === 'bar' ? g.smallestPlate * 2 : g.stackStep
-  if (w === null) return ex.loadOn === 'bar' ? (g.unit === 'kg' ? 20 : 45) : step
-  return Math.max(0, round(w + dir * step))
 }
 
 /** randomUUID is missing when the page is opened over plain HTTP. */
