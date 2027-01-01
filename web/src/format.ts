@@ -31,3 +31,7 @@ export function showSet(s: SetLog, unit: string): string {
 /** randomUUID is missing when the page is opened over plain HTTP. */
 export const newId = () =>
   [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+
+/** Minutes as hours and minutes, such as 1 h 30. */
+export const hours = (m: number) =>
+  m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`

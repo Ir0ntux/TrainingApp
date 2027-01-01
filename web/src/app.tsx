@@ -2,14 +2,14 @@ import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { currentBlocks, nextSession } from '../../shared/program.ts'
 import { Gym } from './gym.tsx'
-import { History } from './history.tsx'
+import { Progress } from './progress.tsx'
 import { Program } from './program.tsx'
 import { Session } from './session.tsx'
 import { retry, signIn, useApp } from './store.ts'
 import { Today } from './today.tsx'
 
-type Tab = 'today' | 'program' | 'history' | 'gym'
-const TABS: [Tab, string][] = [['today', 'Today'], ['program', 'Program'], ['history', 'History'], ['gym', 'My gym']]
+type Tab = 'today' | 'program' | 'progress' | 'gym'
+const TABS: [Tab, string][] = [['today', 'Today'], ['program', 'Program'], ['progress', 'Progress'], ['gym', 'My gym']]
 
 export function App() {
   const app = useApp()
@@ -38,9 +38,9 @@ export function App() {
     <>
       <main>
         <SyncNote />
-        {tab === 'today' && <Today key={JSON.stringify(nextSession(currentBlocks(app.cycles), app.workouts))} onOpen={show} onPlan={() => go('program')} />}
+        {tab === 'today' && <Today key={JSON.stringify(nextSession(currentBlocks(app.cycles), app.workouts))} onOpen={show} onPlan={() => go('program')} onReview={() => go('progress')} />}
         {tab === 'program' && <Program onStarted={() => go('today')} />}
-        {tab === 'history' && <History onOpen={show} />}
+        {tab === 'progress' && <Progress onOpen={show} />}
         {tab === 'gym' && <Gym />}
       </main>
       <nav class="tabs">

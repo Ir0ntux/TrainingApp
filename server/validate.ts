@@ -1,4 +1,4 @@
-import type { Block, Cycle, Day, Goal, Item, Plan, SetLog, Settings, Workout } from '../shared/types.ts'
+import type { Block, CheckIn, Cycle, Day, Goal, Item, Plan, SetLog, Settings, Workout } from '../shared/types.ts'
 import { EQUIPMENT } from '../shared/exercises.ts'
 
 export class BadInput extends Error {}
@@ -20,6 +20,11 @@ const int = (v: unknown, what: string, min: number, max: number): number =>
 const bool = (v: unknown, what: string): boolean => (typeof v === 'boolean' ? v : fail(what))
 const opt = <T>(v: unknown, read: (v: unknown) => T): T | null => (v === null ? null : read(v))
 const time = (v: unknown, what: string) => int(v, what, 0, 1e14)
+
+const day = (v: unknown): string => {
+  const date = str(v, 'date')
+  return /^\d{4}-\d\d-\d\d$/.test(date) ? date : fail('date')
+}
 
 const DAY_SECONDS = 86400
 const maybe = <T>(v: unknown, read: (v: unknown) => T): T | undefined => (v === undefined ? undefined : read(v))
@@ -60,7 +65,7 @@ function parseBlock(v: unknown): Block {
     id: id(r.id, 'block id'), name: str(r.name, 'block name'), aim: maybe(r.aim, (x) => str(x, 'block aim', 500)),
     weeks: list(r.weeks, 'weeks', 12).map((w) => {
       const o = obj(w, 'week')
-      return { note: str(o.note, 'week note', 500), setChange: int(o.setChange, 'set change', -5, 5) }
+      return tidy({ note: str(o.note, 'week note', 500), setChange: int(o.setChange, 'set change', -5, 5), cardio: maybe(o.cardio, (x) => int(x, 'cardio goal', 0, 3000)) })
     }),
     days: list(r.days, 'days', 7).map((d) => {
       const o = obj(d, 'day')
@@ -74,20 +79,24 @@ const GOALS: Goal[] = ['health', 'weight', 'rotation', 'mobility', 'strength', '
 export function parseCycle(v: unknown): Cycle {
   const r = obj(v, 'cycle')
   const i = obj(r.inputs, 'cycle inputs')
-  return {
+  return tidy<Cycle>({
     id: id(r.id, 'id'), createdAt: time(r.createdAt, 'creation time'),
-    inputs: {
+    inputs: tidy<Cycle['inputs']>({
       goals: list(i.goals, 'goals', GOALS.length).map((g) => (GOALS.includes(g as Goal) ? (g as Goal) : fail('goal'))),
       days: int(i.days, 'days per week', 2, 6), minutes: int(i.minutes, 'session length', 30, 120),
       returning: bool(i.returning, 'training history'),
-    },
+      cardio: maybe(i.cardio, (x) => id(x, 'cardio choice')), cardioGoal: maybe(i.cardioGoal, (x) => int(x, 'cardio goal', 0, 3000)),
+      liftOnly: maybe(i.liftOnly, (x) => bool(x, 'lifting days')), armDays: maybe(i.armDays, (x) => int(x, 'arm days', 0, 2)),
+      avoid: maybe(i.avoid, (x) => list(x, 'patterns to avoid', 30).map((a) => id(a, 'pattern to avoid'))),
+    }),
     blocks: list(r.blocks, 'blocks', 12).map(parseBlock),
     changes: list(r.changes, 'changes', 500).map((c) => {
       const o = obj(c, 'change')
       return { at: time(o.at, 'change time'), block: id(o.block, 'change block'), reason: str(o.reason, 'change reason', 500) }
     }),
+    reviewed: maybe(r.reviewed, (x) => list(x, 'reviewed blocks', 12).map((b) => id(b, 'reviewed block'))),
     deleted: bool(r.deleted, 'deleted'), updatedAt: time(r.updatedAt, 'update time'),
-  }
+  })
 }
 
 export function parseWorkout(v: unknown): Workout {
@@ -97,10 +106,8 @@ export function parseWorkout(v: unknown): Workout {
     const o = obj(s, 'swap')
     swaps[id(k, 'swap item')] = { ex: id(o.ex, 'swap exercise'), keep: bool(o.keep, 'swap keep') }
   }
-  const date = str(r.date, 'date')
-  if (!/^\d{4}-\d\d-\d\d$/.test(date)) fail('date')
   return {
-    id: id(r.id, 'id'), block: id(r.block, 'block'), week: int(r.week, 'week', 1, 60), day: id(r.day, 'day'), date,
+    id: id(r.id, 'id'), block: id(r.block, 'block'), week: int(r.week, 'week', 1, 60), day: id(r.day, 'day'), date: day(r.date),
     startedAt: time(r.startedAt, 'start'), finishedAt: opt(r.finishedAt, (x) => time(x, 'finish')),
     effort: opt(r.effort, (x) => int(x, 'effort', 1, 10)), notes: str(r.notes, 'notes', 5000), swaps,
     plan: r.plan === undefined ? null : opt(r.plan, parsePlan),
@@ -119,12 +126,23 @@ export function parseSet(v: unknown): SetLog {
   }
 }
 
-export function parseSync(v: unknown): { workouts: Workout[]; sets: SetLog[]; cycles: Cycle[] } {
+export function parseCheckIn(v: unknown): CheckIn {
+  const r = obj(v, 'check-in')
+  const n = (x: unknown, what: string, min: number, max: number) => opt(x, (y) => num(y, what, min, max))
+  return {
+    id: id(r.id, 'id'), date: day(r.date), weight: n(r.weight, 'body weight', 1, 1500), waist: n(r.waist, 'waist', 1, 500),
+    speed: n(r.speed, 'speed', 1, 400), toes: n(r.toes, 'toe reach', -100, 100), turn: n(r.turn, 'trunk turn', 0, 180),
+    deleted: bool(r.deleted, 'deleted'), updatedAt: time(r.updatedAt, 'update time'),
+  }
+}
+
+export function parseSync(v: unknown): { workouts: Workout[]; sets: SetLog[]; cycles: Cycle[]; checkins: CheckIn[] } {
   const r = obj(v, 'request')
   return {
     workouts: list(r.workouts, 'workouts', 2000).map(parseWorkout),
     sets: list(r.sets, 'sets', 20000).map(parseSet),
     cycles: list(r.cycles ?? [], 'cycles', 200).map(parseCycle),
+    checkins: list(r.checkins ?? [], 'check-ins', 5000).map(parseCheckIn),
   }
 }
 

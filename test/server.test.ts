@@ -115,6 +115,7 @@ test('sets follow the week, and the next session follows what is done', () => {
   assert.deepEqual([1, 2, 3, 4].map((w) => setsFor(RETURN_BLOCK, main, w)), [2, 3, 3, 2])
   assert.deepEqual(nextSession([RETURN_BLOCK], []), { block: 'return-1', week: 1, day: 'd1' })
   assert.deepEqual(nextSession([RETURN_BLOCK], [workout()]), { block: 'return-1', week: 1, day: 'd2' })
+  assert.deepEqual(nextSession([RETURN_BLOCK], [workout(), workout({ id: 'w2', week: 2, day: 'd3', startedAt: 2000 })]), { block: 'return-1', week: 2, day: 'd1' })
   assert.deepEqual(nextSession([RETURN_BLOCK], [workout({ deleted: true })]), { block: 'return-1', week: 1, day: 'd1' })
 })
 

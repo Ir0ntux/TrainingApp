@@ -10,7 +10,6 @@ export function History({ onOpen }: { onOpen: (id: string) => void }) {
   for (const s of app.sets) if (!s.deleted) counts.set(s.workout, (counts.get(s.workout) ?? 0) + 1)
   return (
     <>
-      <header class="top"><h1>History</h1></header>
       {!list.length && <p>Sessions appear here once you start them from Today.</p>}
       <ul class="history">
         {list.map((w) => {

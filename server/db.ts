@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Cycle, SetLog, Settings, State, Workout } from '../shared/types.ts'
+import type { CheckIn, Cycle, SetLog, Settings, State, Workout } from '../shared/types.ts'
 import { DEFAULT_SETTINGS } from '../shared/exercises.ts'
 
 const MIGRATIONS = [
@@ -20,6 +20,7 @@ const MIGRATIONS = [
    CREATE TABLE sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL) STRICT;`,
   `ALTER TABLE workouts ADD COLUMN plan TEXT;
    CREATE TABLE cycles (id TEXT PRIMARY KEY, data TEXT NOT NULL, updatedAt INTEGER NOT NULL) STRICT;`,
+  `CREATE TABLE checkins (id TEXT PRIMARY KEY, data TEXT NOT NULL, updatedAt INTEGER NOT NULL) STRICT;`,
 ]
 
 const WORKOUT_COLS = ['id', 'block', 'week', 'day', 'date', 'startedAt', 'finishedAt', 'effort', 'notes', 'swaps', 'plan', 'deleted', 'updatedAt'] as const
@@ -46,6 +47,7 @@ export function openStore(file: string) {
   const putSet = db.prepare(upsert('sets', SET_COLS))
 
   const putCycle = db.prepare(upsert('cycles', ['id', 'data', 'updatedAt']))
+  const putCheckIn = db.prepare(upsert('checkins', ['id', 'data', 'updatedAt']))
 
   const getKv = (key: string): string | null =>
     (db.prepare('SELECT value FROM kv WHERE key = ?').get(key) as { value: string } | undefined)?.value ?? null
@@ -62,10 +64,10 @@ export function openStore(file: string) {
         ...r, swaps: JSON.parse(r.swaps as string), plan: r.plan && JSON.parse(r.plan as string), deleted: !!r.deleted,
       })) as unknown as Workout[]
       const sets = db.prepare('SELECT * FROM sets').all().map((r) => ({ ...r, deleted: !!r.deleted })) as unknown as SetLog[]
-      const cycles = db.prepare('SELECT data FROM cycles').all().map((r) => JSON.parse(r.data as string) as Cycle)
-      return { settings: getSettings(), workouts, sets, cycles }
+      const read = <T>(table: string) => db.prepare(`SELECT data FROM ${table}`).all().map((r) => JSON.parse(r.data as string) as T)
+      return { settings: getSettings(), workouts, sets, cycles: read<Cycle>('cycles'), checkins: read<CheckIn>('checkins') }
     },
-    sync(workouts: Workout[], sets: SetLog[], cycles: Cycle[] = []) {
+    sync(workouts: Workout[], sets: SetLog[], cycles: Cycle[] = [], checkins: CheckIn[] = []) {
       db.exec('BEGIN IMMEDIATE')
       try {
         for (const w of workouts) {
@@ -75,6 +77,7 @@ export function openStore(file: string) {
           putSet.run(s.id, s.workout, s.item, s.ex, s.n, s.weight, s.reps, s.seconds, s.rir, +s.deleted, s.updatedAt)
         }
         for (const c of cycles) putCycle.run(c.id, JSON.stringify(c), c.updatedAt)
+        for (const c of checkins) putCheckIn.run(c.id, JSON.stringify(c), c.updatedAt)
         db.exec('COMMIT')
       } catch (e) {
         db.exec('ROLLBACK')

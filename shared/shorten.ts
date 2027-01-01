@@ -11,7 +11,7 @@ type Role = 'warm' | 'power' | 'main' | 'second' | 'accessory' | 'small' | 'card
 
 const BY_PATTERN: Record<string, Role> = {
   'Warm-up': 'warm', Power: 'power', Throw: 'power', 'Steady cardio': 'cardio', Intervals: 'cardio',
-  Mobility: 'mobility', Carry: 'small', Grip: 'small', Arms: 'small',
+  Mobility: 'mobility', Carry: 'small', Grip: 'small', Biceps: 'small', Triceps: 'small', Shoulders: 'small', Traps: 'small', Forearms: 'small',
 }
 
 function roles(items: Item[], mainDone: boolean): Map<string, Role> {

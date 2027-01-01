@@ -1,15 +1,20 @@
 import { useState } from 'preact/hooks'
 import { fitToGym, getExercise } from '../../shared/exercises.ts'
-import { carriedSwaps, currentBlocks, currentCycle, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
+import { steadyChoices } from '../../shared/generate.ts'
+import { blockToReview } from '../../shared/review.ts'
+import { cardioDone } from '../../shared/stats.ts'
+import { EXTRA, carriedSwaps, currentBlocks, currentCycle, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
 import { describeCuts, returning, shorten, withReturning } from '../../shared/shorten.ts'
 import type { Item, Plan } from '../../shared/types.ts'
-import { localDate, newId, showDate, target } from './format.ts'
-import { saveWorkout, useApp } from './store.ts'
+import { Sheet } from './app.tsx'
+import { Stepper } from './stepper.tsx'
+import { hours, localDate, newId, showDate, target } from './format.ts'
+import { saveSet, saveWorkout, useApp } from './store.ts'
 
 /** Minutes offered when there is less time than planned. */
 const TIMES = [20, 30, 45]
 
-export function Today({ onOpen, onPlan }: { onOpen: (id: string) => void; onPlan: () => void }) {
+export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => void; onPlan: () => void; onReview: () => void }) {
   const app = useApp()
   const cycle = currentCycle(app.cycles)
   const blocks = currentBlocks(app.cycles)
@@ -36,6 +41,12 @@ export function Today({ onOpen, onPlan }: { onOpen: (id: string) => void; onPlan
   const plan: Plan = logged?.plan ?? (short ? { ...full, items: short.items, minutes: limit!, left: short.left } : { ...full, items: whole })
   const shownAs = (i: Item) => (logged ?? { swaps }).swaps[i.id]?.ex ?? i.ex
 
+  const goal = block.weeks[pick.week - 1]?.cardio
+  const cardio = cardioDone(block.id, pick.week, app.workouts, app.sets, app.cycles)
+  const [walking, setWalking] = useState(false)
+  const following = blocks[blocks.indexOf(block) + 1]
+  const review = cycle && blockToReview(cycle, app.workouts)
+
   const begin = () => {
     const id = newId()
     saveWorkout({
@@ -58,6 +69,9 @@ export function Today({ onOpen, onPlan }: { onOpen: (id: string) => void; onPlan
         <p>{block.weeks[pick.week - 1]!.note}</p>
       </header>
 
+      {review && (
+        <button class="resume" onClick={onReview}><span>{review.block.name} is done. See how it went before {review.next.name} starts.</span><b>Review</b></button>
+      )}
       {!cycle && (
         <button class="resume" onClick={onPlan}>
           <span>Write a 12-week program from your goals. This starter block stays until you do.</span><b>Set goals</b>
@@ -83,6 +97,15 @@ export function Today({ onOpen, onPlan }: { onOpen: (id: string) => void; onPlan
           )
         })}
       </div>
+
+      {goal !== undefined && (
+        <section class="card Condition cardio">
+          <div><h2>Cardio</h2><p>{hours(cardio)} of {hours(goal)} this week</p></div>
+          <button onClick={() => setWalking(true)}>Log extra</button>
+          <progress max={goal} value={Math.min(goal, cardio)} aria-label="Cardio toward this week's goal" />
+        </section>
+      )}
+      {walking && <ExtraCardio block={block.id} week={pick.week} usual={cycle?.inputs.cardio} onClose={() => setWalking(false)} />}
 
       <section class={`card plan ${day.type}`}>
         <h2>{day.name}</h2>
@@ -113,6 +136,39 @@ export function Today({ onOpen, onPlan }: { onOpen: (id: string) => void; onPlan
           {!logged ? 'Start session' : logged.finishedAt ? 'View session' : 'Resume session'}
         </button>
       </section>
+      {following && pick.week === block.weeks.length && (
+        <button class="quiet" onClick={() => setPick({ block: following.id, week: 1, day: following.days[0]!.id })}>Go to the {following.name} block</button>
+      )}
     </>
+  )
+}
+
+/** Cardio done outside the planned sessions. It counts toward the week's goal. */
+function ExtraCardio({ block, week, usual, onClose }: { block: string; week: number; usual?: string; onClose: () => void }) {
+  const choices = steadyChoices(useApp().settings.equipment)
+  const [ex, setEx] = useState(choices.find((c) => c.id === usual)?.id ?? choices[0]!.id)
+  const [minutes, setMinutes] = useState<number | null>(30)
+  const [date, setDate] = useState(localDate())
+  const save = () => {
+    const id = newId()
+    const seconds = minutes! * 60
+    // Keep today's real time, so the order of the day's sessions stays right.
+    const at = date === localDate() ? Date.now() : new Date(`${date}T12:00`).getTime()
+    saveWorkout({
+      id, block, week, day: EXTRA, date, startedAt: at, finishedAt: at, effort: null, notes: '', swaps: {}, deleted: false, updatedAt: 0,
+      plan: { name: 'Extra cardio', type: 'Condition', items: [{ id: EXTRA, ex, sets: 1, lo: seconds, hi: seconds, rest: 0, fixed: true }] },
+    })
+    saveSet({ id: newId(), workout: id, item: EXTRA, ex, n: 1, weight: null, reps: null, seconds, rir: null, deleted: false, updatedAt: 0 })
+    onClose()
+  }
+  return (
+    <Sheet title="Log extra cardio" onClose={onClose}>
+      <div class="goals">
+        {choices.map((c) => <button key={c.id} aria-pressed={ex === c.id} onClick={() => setEx(c.id)}>{c.name}</button>)}
+      </div>
+      <Stepper label="Minutes" value={minutes} onChange={setMinutes} onStep={(d) => setMinutes(Math.max(5, (minutes ?? 0) + d * 5))} />
+      <label>Date<input type="date" value={date} max={localDate()} onInput={(e) => setDate(e.currentTarget.value)} /></label>
+      <button class="primary" disabled={!minutes || minutes > 600 || !date || date > localDate()} onClick={save}>Save</button>
+    </Sheet>
   )
 }
