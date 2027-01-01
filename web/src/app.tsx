@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { currentBlocks, nextSession } from '../../shared/program.ts'
+import { Brand } from './brand.tsx'
 import { Gym } from './gym.tsx'
 import { Progress } from './progress.tsx'
 import { Program } from './program.tsx'
@@ -20,6 +21,7 @@ export function App() {
   if (app.auth === 'unreachable') {
     return (
       <main class="center">
+        <Brand large />
         <h1>Cannot reach your server</h1>
         <p>Check that this device is on your home network and that the server is running.</p>
         <button class="primary" onClick={() => void retry()}>Try again</button>
@@ -27,7 +29,7 @@ export function App() {
     )
   }
   if (app.auth === 'setup' || app.auth === 'login') return <SignIn first={app.auth === 'setup'} />
-  if (!app.settings.ready) return <main><Gym first /></main>
+  if (!app.settings.ready) return <><Brand /><main><Gym first /></main></>
 
   const workout = open && app.workouts.find((w) => w.id === open && !w.deleted)
   if (workout) return <Session key={workout.id} workout={workout} onClose={() => { setOpen(null); scrollTo(0, 0) }} />
@@ -36,6 +38,7 @@ export function App() {
   const show = (id: string) => { setOpen(id); scrollTo(0, 0) }
   return (
     <>
+      <Brand />
       <main>
         <SyncNote />
         {tab === 'today' && <Today key={JSON.stringify(nextSession(currentBlocks(app.cycles), app.workouts))} onOpen={show} onPlan={() => go('program')} onReview={() => go('progress')} />}
@@ -80,6 +83,7 @@ function SignIn({ first }: { first: boolean }) {
   }
   return (
     <main class="center">
+      <Brand large />
       <form onSubmit={submit}>
         <h1>{first ? 'Set a password' : 'Sign in'}</h1>
         {first && <p>This protects your training log on your home network. Use at least 8 characters.</p>}

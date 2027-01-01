@@ -7,7 +7,7 @@ import { BadInput, parsePassword, parseSettings, parseSync } from './validate.ts
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
-  '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
 }
 const MAX_BODY = 8 * 1024 * 1024
 const MIN_PASSWORD = 8

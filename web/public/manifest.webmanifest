@@ -1,6 +1,6 @@
 {
-  "name": "Training", "short_name": "Training", "start_url": "/", "display": "standalone",
-  "background_color": "#121513", "theme_color": "#121513",
+  "name": "First Step Athletics", "short_name": "First Step", "start_url": "/", "display": "standalone",
+  "background_color": "#16150f", "theme_color": "#16150f",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

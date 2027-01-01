@@ -5,7 +5,7 @@ import { openStore } from './db.ts'
 
 const store = openStore(DB_FILE)
 const backups = scheduleBackups(DB_FILE, BACKUP_DIR)
-const server = createApp(store, DIST).listen(PORT, () => console.log(`Training app on port ${PORT}`))
+const server = createApp(store, DIST).listen(PORT, () => console.log(`First Step Athletics on port ${PORT}`))
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

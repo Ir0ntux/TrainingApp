@@ -15,7 +15,8 @@
     "test:e2e": "node test/e2e.ts",
     "backup": "node scripts/backup.ts",
     "restore": "node scripts/restore.ts",
-    "reset-password": "node scripts/reset-password.ts"
+    "reset-password": "node scripts/reset-password.ts",
+    "icons": "node scripts/icons.ts"
   },
   "dependencies": {
     "preact": "^11.3.0"

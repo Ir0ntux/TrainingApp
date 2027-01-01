@@ -1,4 +1,4 @@
-# TrainingApp
+# First Step Athletics
 
 A self-hosted app for planning and logging strength, conditioning and mobility work from your phone. It runs on your own server, and your data stays there.
 
@@ -120,3 +120,5 @@ npm run build && npm run test:e2e    # needs: npx playwright install chromium
 | `shared/` | Exercise library, the program, and the rules both sides use |
 | `server/` | HTTP server, SQLite database, sign-in, backups |
 | `web/` | The phone app, in Preact |
+
+The name and logo are in `shared/brand.ts`. `npm run icons` redraws the phone icons from it. The fonts in `web/src/fonts/` are under the SIL Open Font License.
