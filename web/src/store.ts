@@ -1,0 +1,207 @@
+import { useEffect, useReducer } from 'preact/hooks'
+import type { SetLog, Settings, State, Workout } from '../../shared/types.ts'
+import { DEFAULT_SETTINGS } from '../../shared/exercises.ts'
+
+/*
+ * Every edit is written to the phone first, then sent to the server. Records stay marked
+ * `dirty` on the phone until the server has accepted that exact version.
+ */
+type Row = { kind: 'workout'; rec: Workout; dirty: boolean } | { kind: 'set'; rec: SetLog; dirty: boolean }
+
+type Auth = 'loading' | 'setup' | 'login' | 'in' | 'unreachable'
+
+const rows = new Map<string, Row>()
+export const app = {
+  auth: 'loading' as Auth,
+  settings: DEFAULT_SETTINGS,
+  workouts: [] as Workout[],
+  sets: [] as SetLog[],
+  pending: 0,
+  offline: false,
+  error: '',
+}
+
+const listeners = new Set<() => void>()
+function changed() {
+  app.workouts = []
+  app.sets = []
+  app.pending = 0
+  for (const r of rows.values()) {
+    if (r.kind === 'workout') app.workouts.push(r.rec)
+    else app.sets.push(r.rec)
+    if (r.dirty) app.pending++
+  }
+  for (const l of listeners) l()
+}
+export function useApp() {
+  const [, force] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    const l = () => force(undefined as never)
+    listeners.add(l)
+    return () => { listeners.delete(l) }
+  }, [])
+  return app
+}
+
+// Phone storage
+const opened: Promise<IDBDatabase> = new Promise((resolve, reject) => {
+  const req = indexedDB.open('training', 1)
+  req.onupgradeneeded = () => {
+    req.result.createObjectStore('rows', { keyPath: 'rec.id' })
+    req.result.createObjectStore('meta')
+  }
+  req.onsuccess = () => resolve(req.result)
+  req.onerror = () => reject(req.error)
+})
+async function write(run: (rows: IDBObjectStore, meta: IDBObjectStore) => void): Promise<void> {
+  const tx = (await opened).transaction(['rows', 'meta'], 'readwrite')
+  run(tx.objectStore('rows'), tx.objectStore('meta'))
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onerror = tx.onabort = () => reject(tx.error)
+  })
+}
+async function readAll(): Promise<{ rows: Row[]; settings?: Settings }> {
+  const tx = (await opened).transaction(['rows', 'meta'])
+  const all = tx.objectStore('rows').getAll()
+  const settings = tx.objectStore('meta').get('settings')
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve({ rows: all.result, settings: settings.result })
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+// Server
+class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) { super(message); this.status = status }
+}
+async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(path, {
+      method, signal: AbortSignal.timeout(15000),
+      headers: body === undefined ? {} : { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    app.offline = true
+    throw new ApiError(0, 'Cannot reach your server. Check that you are on your home network.')
+  }
+  // Anything that is not our own JSON came from something in between, such as a proxy.
+  const data = await res.json().catch(() => null)
+  if (data === null || res.status >= 502) {
+    app.offline = true
+    throw new ApiError(0, 'Your server is not answering.')
+  }
+  app.offline = false
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Something went wrong.')
+  return data
+}
+
+function save(row: Row) {
+  rows.set(row.rec.id, row)
+  app.error = ''
+  write((r) => r.put(row)).catch(() => {
+    app.error = 'This phone could not store your last entry. Keep the app open until it reaches the server.'
+    changed()
+  })
+  changed()
+  void flush()
+}
+const stamp = (previous = 0) => Math.max(Date.now(), previous + 1)
+export const saveWorkout = (w: Workout) =>
+  save({ kind: 'workout', rec: { ...w, updatedAt: stamp(w.updatedAt) }, dirty: true })
+export const saveSet = (s: SetLog) =>
+  save({ kind: 'set', rec: { ...s, updatedAt: stamp(s.updatedAt) }, dirty: true })
+
+let sending = false
+export async function flush(): Promise<void> {
+  const batch = [...rows.values()].filter((r) => r.dirty)
+  if (sending || app.auth !== 'in' || !batch.length) return
+  sending = true
+  let sent = false
+  try {
+    await api('POST', '/api/sync', {
+      workouts: batch.filter((r) => r.kind === 'workout').map((r) => r.rec),
+      sets: batch.filter((r) => r.kind === 'set').map((r) => r.rec),
+    })
+    sent = true
+    // An entry edited while the request was in flight stays marked for the next one.
+    const done = batch.filter((r) => rows.get(r.rec.id) === r).map((r): Row => ({ ...r, dirty: false }))
+    for (const r of done) rows.set(r.rec.id, r)
+    await write((store) => { for (const r of done) store.put(r) })
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) app.auth = 'login'
+    else if (e instanceof ApiError && e.status > 0) app.error = `The server refused the last save: ${e.message}`
+  } finally {
+    sending = false
+    changed()
+  }
+  if (sent) void flush()
+}
+
+/** Take the server's copy, keeping and resending anything newer on this phone. */
+async function pull() {
+  const state = await api<State>('GET', '/api/state')
+  const incoming = new Map<string, Row>([
+    ...state.workouts.map((rec): [string, Row] => [rec.id, { kind: 'workout', rec, dirty: false }]),
+    ...state.sets.map((rec): [string, Row] => [rec.id, { kind: 'set', rec, dirty: false }]),
+  ])
+  for (const [id, mine] of rows) {
+    const theirs = incoming.get(id)
+    if (!theirs || mine.rec.updatedAt > theirs.rec.updatedAt) incoming.set(id, { ...mine, dirty: true } as Row)
+  }
+  for (const [id, r] of incoming) rows.set(id, r)
+  app.settings = state.settings
+  await write((store, meta) => {
+    for (const r of incoming.values()) store.put(r)
+    meta.put(state.settings, 'settings')
+  })
+}
+
+export async function start() {
+  const local = await readAll().catch(() => ({ rows: [] as Row[], settings: undefined }))
+  for (const r of local.rows) rows.set(r.rec.id, r)
+  // Saved settings mean this phone has signed in before, so it can work without the server.
+  if (local.settings) { app.settings = local.settings; app.auth = 'in' }
+  changed()
+  await refresh(!!local.settings)
+}
+
+async function refresh(canWorkOffline: boolean) {
+  try {
+    const s = await api<{ signedIn: boolean; needsSetup: boolean }>('GET', '/api/session')
+    if (s.signedIn) { await pull(); app.auth = 'in' } else app.auth = s.needsSetup ? 'setup' : 'login'
+  } catch {
+    if (!canWorkOffline) app.auth = 'unreachable'
+  }
+  changed()
+  void flush()
+}
+export const retry = () => refresh(false)
+
+export async function signIn(path: 'setup' | 'login', password: string) {
+  await api('POST', `/api/${path}`, { password })
+  await refresh(false)
+}
+
+export async function signOut() {
+  await api('POST', '/api/logout', {})
+  rows.clear()
+  await write((r, m) => { r.clear(); m.clear() })
+  app.settings = DEFAULT_SETTINGS
+  app.auth = 'login'
+  changed()
+}
+
+export async function saveSettings(s: Settings) {
+  const saved = await api<Settings>('PUT', '/api/settings', s)
+  app.settings = saved
+  await write((_, m) => { m.put(saved, 'settings') })
+  changed()
+}
+
+addEventListener('online', () => void flush())
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void flush() })
+setInterval(() => void flush(), 20_000)
