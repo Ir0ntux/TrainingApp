@@ -48,7 +48,10 @@ const parseItems = (v: unknown) => list(v, 'plan items', 40).map(parseItem)
 
 function parsePlan(v: unknown): Plan {
   const r = obj(v, 'plan')
-  return { name: str(r.name, 'plan name'), type: dayType(r.type), items: parseItems(r.items) }
+  return tidy<Plan>({
+    name: str(r.name, 'plan name'), type: dayType(r.type), items: parseItems(r.items),
+    minutes: maybe(r.minutes, (x) => int(x, 'session minutes', 1, 300)), left: maybe(r.left, parseItems),
+  })
 }
 
 function parseBlock(v: unknown): Block {

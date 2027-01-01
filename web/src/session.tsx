@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { getExercise, swapOptions } from '../../shared/exercises.ts'
 import { findBlock, pastSessions, planOf } from '../../shared/program.ts'
+import { shortenRest } from '../../shared/shorten.ts'
 import { advise, stepWeight } from '../../shared/progress.ts'
 import type { Exercise, Item, SetLog, Workout } from '../../shared/types.ts'
 import { Plates, Sheet, SyncNote } from './app.tsx'
@@ -23,6 +24,7 @@ export function Session({ workout, onClose }: { workout: Workout; onClose: () =>
   const [swapping, setSwapping] = useState<Item | null>(null)
   const [editing, setEditing] = useState<SetLog | null>(null)
   const [finishing, setFinishing] = useState(false)
+  const [cutting, setCutting] = useState(false)
   useWakeLock()
   // Keep the exercise in progress clear of the top bar and the rest timer.
   const activeCard = useRef<HTMLElement>(null)
@@ -66,7 +68,10 @@ export function Session({ workout, onClose }: { workout: Workout; onClose: () =>
         <SyncNote />
       </header>
       <main class="session">
-        <p class="when">Week {workout.week}, {showDate(workout.date)}</p>
+        <div class="when">
+          <p>Week {workout.week}, {showDate(workout.date)}{day.minutes && `, cut to ${day.minutes} min`}</p>
+          {!workout.finishedAt && done < total && <button class="quiet" onClick={() => setCutting(true)}>Short on time</button>}
+        </div>
         {day.items.map((item) => {
           const ex = exerciseFor(item)
           const sets = logs(item.id)
@@ -131,6 +136,21 @@ export function Session({ workout, onClose }: { workout: Workout; onClose: () =>
           <Entry item={day.items.find((i) => i.id === editing.item)!} ex={getExercise(editing.ex)} start={editing} label="Save changes" editing
             onSave={(v) => { saveSet({ ...editing, ...v }); setEditing(null) }} />
           <button class="quiet bad" onClick={() => { saveSet({ ...editing, deleted: true }); setEditing(null) }}>Delete this set</button>
+        </Sheet>
+      )}
+      {cutting && (
+        <Sheet title="How many minutes are left?" onClose={() => setCutting(false)}>
+          <p>What you have logged stays. The rest is cut to fit, with the main lift kept longest.</p>
+          <div class="times">
+            {[10, 15, 20, 30].map((m) => (
+              <button key={m} onClick={() => {
+                const plan = shortenRest(day, (id) => logs(id).length, m, (i) => exerciseFor(i).id)
+                saveWorkout({ ...workout, plan })
+                setActive(plan.items.find((i) => i.sets > logs(i.id).length)?.id ?? null)
+                setCutting(false)
+              }}>{m} min</button>
+            ))}
+          </div>
         </Sheet>
       )}
       {finishing && <FinishSheet workout={workout} done={done} total={total} onClose={() => setFinishing(false)} onDone={onClose} />}

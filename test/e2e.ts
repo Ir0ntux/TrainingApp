@@ -132,6 +132,23 @@ if (shots) await page.screenshot({ path: join(shots, '12-advice.png') })
 await button('3').click()
 await until('session keeps its plan', () => store.getState().workouts.some((w) => w.plan?.items.some((i) => i.ex === 'reverse-lunge')))
 
+// Less time mid-session keeps what is logged and drops the rest.
+await button('Short on time').click()
+await button('10 min').click()
+await page.getByText(/cut to 10 min/).waitFor()
+assert.equal(await button(/Dumbbell reverse lunge/).count(), 0)
+await page.getByText(/lb × 6 reps, 3 left/).first().waitFor()
+
+// Less time before starting shortens the next session.
+await button('Back').click()
+await button(/^Upper body/).click()
+await button('30 min').click()
+await page.getByText(/^Left out:/).waitFor()
+await shot('13-short')
+await button('Full', true).click()
+await button(/^Lower body/).click()
+await button('Resume session').click()
+
 // Changing a block that has begun needs a reason.
 await button('Back').click()
 await button('Program').click()
