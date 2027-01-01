@@ -20,15 +20,16 @@ export function estimatedMax(s: SetLog): number | null {
 
 const live = <T extends { deleted: boolean }>(list: T[]) => list.filter((x) => !x.deleted)
 
-/** Best estimated max per session, oldest first. */
+/** Best estimated max per training day, oldest first. */
 export function liftTrend(ex: string, workouts: Workout[], sets: SetLog[]): Point[] {
-  const dates = new Map(live(workouts).sort((a, b) => a.startedAt - b.startedAt).map((w) => [w.id, w.date]))
+  const dates = new Map(live(workouts).map((w) => [w.id, w.date]))
   const best = new Map<string, number>()
   for (const s of live(sets)) {
     const max = s.ex === ex && dates.has(s.workout) ? estimatedMax(s) : null
-    if (max !== null) best.set(s.workout, Math.max(max, best.get(s.workout) ?? 0))
+    const date = dates.get(s.workout)!
+    if (max !== null) best.set(date, Math.max(max, best.get(date) ?? 0))
   }
-  return [...dates].filter(([id]) => best.has(id)).map(([id, date]) => ({ date, value: Math.round(best.get(id)!) }))
+  return [...best].sort(([a], [b]) => a.localeCompare(b)).map(([date, max]) => ({ date, value: Math.round(max) }))
 }
 
 /** Lifts with at least two sessions, heaviest first. */
