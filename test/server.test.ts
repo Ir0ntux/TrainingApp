@@ -141,3 +141,12 @@ test('the block works in any gym, from a full one to none at all', () => {
   }
   assert.deepEqual(fitToGym(RETURN_BLOCK.days[0]!.items, {}, gyms.at(-1)!), {})
 })
+
+test('check-ins sync, keep the newest edit, and reject bad numbers', async () => {
+  const checkin = { id: 'c1', date: '2027-01-04', weight: 200.5, waist: null, speed: null, toes: -2, turn: null, deleted: false, updatedAt: 10 }
+  const send = (c: object) => call('POST', '/api/sync', { workouts: [], sets: [], cycles: [], checkins: [c] })
+  assert.equal((await send(checkin)).status, 200)
+  await send({ ...checkin, weight: 150, updatedAt: 5 })
+  assert.deepEqual(store.getState().checkins, [checkin])
+  assert.equal((await send({ ...checkin, weight: 'heavy', updatedAt: 20 })).status, 400)
+})

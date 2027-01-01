@@ -47,6 +47,7 @@ export function Progress({ onOpen }: { onOpen: (id: string) => void }) {
 function Trends({ onEdit }: { onEdit: (c: CheckIn) => void }) {
   const app = useApp()
   const { unit } = app.settings
+  const cycle = currentCycle(app.cycles)
   const lifts = trackedLifts(app.workouts, app.sets)
   const [lift, setLift] = useState('')
   const shown = lifts.includes(lift) ? lift : lifts[0]
@@ -68,12 +69,20 @@ function Trends({ onEdit }: { onEdit: (c: CheckIn) => void }) {
         </>
       )}
       {weeks.some((w) => w.cardio) && (
-        <Chart title="Cardio each week" unit="min" kind="bar" when={weekName} points={weeks.map((w) => ({ date: w.date, value: w.cardio }))} goal={{ name: 'health guideline', value: CARDIO_TARGET }} />
+        <Chart title="Cardio each week" unit="min" latest="this week" kind="bar" when={weekName} points={weeks.map((w) => ({ date: w.date, value: w.cardio }))} goal={cycle?.inputs.cardioGoal ? { name: 'goal for this cycle', value: cycle.inputs.cardioGoal } : { name: 'health guideline', value: CARDIO_TARGET }} />
       )}
-      {weeks.length > 0 && <Chart title="Sessions each week" unit="done" kind="bar" when={weekName} points={weeks.map((w) => ({ date: w.date, value: w.sessions }))} />}
+      {weeks.length > 0 && <Chart title="Sessions each week" unit="done" latest="this week" kind="bar" when={weekName} points={weeks.map((w) => ({ date: w.date, value: w.sessions }))} />}
       {MEASURES.map((m) => {
         const points = measured(m.key, app.checkins)
         if (!points.length) return null
+        if (points.length === 1) {
+          return (
+            <section key={m.key} class="card chart">
+              <header><h2>{m.name}</h2><b>{points[0]!.value} {m.unit(unit)}</b></header>
+              <p>Measured {showDate(points[0]!.date)}. A chart appears after the next one.</p>
+            </section>
+          )
+        }
         return m.key === 'weight'
           ? <Chart key={m.key} title="Body weight, 7-day average" unit={unit} points={sevenDay(points)} raw={points} />
           : <Chart key={m.key} title={m.name} unit={m.unit(unit)} points={points} />
@@ -133,7 +142,7 @@ function CheckInSheet({ start, onClose }: { start: CheckIn | null; onClose: () =
 function BlockReview() {
   const app = useApp()
   const cycle = currentCycle(app.cycles)
-  const due = cycle && blockToReview(cycle, app.workouts)
+  const due = cycle && blockToReview(cycle, app.workouts, localDate())
   const [off, setOff] = useState<string[]>([])
   if (!cycle || !due) return null
   const { facts, suggestions } = reviewBlock(cycle, due.block, { workouts: app.workouts, sets: app.sets, checkins: app.checkins, equipment: app.settings.equipment })

@@ -1,6 +1,6 @@
 import { getExercise, swapOptions } from './exercises.ts'
 import { EXTRA, itemMinutes, nextSession, planOf } from './program.ts'
-import { dayNumber, liftTrend, measured, sevenDay } from './stats.ts'
+import { dayNumber, liftTrend, measured, sevenDay, weekOf } from './stats.ts'
 import type { Block, CheckIn, Cycle, Item, SetLog, Workout } from './types.ts'
 
 /*
@@ -13,16 +13,21 @@ export interface Review { facts: string[]; suggestions: Suggestion[] }
 
 interface Data { workouts: Workout[]; sets: SetLog[]; checkins: CheckIn[]; equipment: string[] }
 
-/** The latest block that is over, has one after it, and has not been reviewed. */
-export function blockToReview(cycle: Cycle, workouts: Workout[]): { block: Block; next: Block } | null {
+/**
+ * The latest block that is over, has one after it, and has not been reviewed. A block is over when
+ * all its sessions are logged, or when the calendar week of its last program week has passed.
+ */
+export function blockToReview(cycle: Cycle, workouts: Workout[], today: string): { block: Block; next: Block } | null {
   const ahead = nextSession(cycle.blocks, workouts)
-  const at = ahead ? cycle.blocks.findIndex((b) => b.id === ahead.block) : cycle.blocks.length
+  let at = ahead ? cycle.blocks.findIndex((b) => b.id === ahead.block) : cycle.blocks.length
+  const last = workouts.filter((w) => !w.deleted && w.day !== EXTRA && w.block === ahead?.block).sort((a, b) => b.startedAt - a.startedAt)[0]
+  if (last && last.week === cycle.blocks[at]!.weeks.length && weekOf(last.date) < weekOf(today)) at++
   const block = cycle.blocks[at - 1]
   const next = cycle.blocks[at]
   if (!block || !next || cycle.reviewed?.includes(block.id)) return null
   // Once the next block is under way it is too late for a review to shape it.
-  const begun = workouts.some((w) => !w.deleted && w.block === next.id)
-  return !begun && workouts.some((w) => !w.deleted && w.block === block.id) ? { block, next } : null
+  const begun = workouts.some((w) => !w.deleted && w.day !== EXTRA && w.block === next.id)
+  return !begun && workouts.some((w) => !w.deleted && w.day !== EXTRA && w.block === block.id) ? { block, next } : null
 }
 
 const isMain = (i: Item) => !!i.rir && i.rest >= 90
@@ -79,7 +84,7 @@ export function reviewBlock(cycle: Cycle, block: Block, data: Data): Review {
     if (trend.length < 3) continue
     const [first, last] = [trend[0]!.value, trend.at(-1)!.value]
     const gain = (last - first) / first
-    facts.push(`${getExercise(ex).name}: estimated max ${first} to ${last}.`)
+    facts.push(`${getExercise(ex).name}: estimated max ${first === last ? `stayed at ${last}` : `went from ${first} to ${last}`}.`)
     const other = swapOptions(ex, data.equipment).find((e) => e.kind === 'load' && e.loadOn === 'bar')
     if (gain < 0.01 && share >= 0.7 && other) {
       suggestions.push({

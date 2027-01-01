@@ -136,7 +136,7 @@ export const estimateMinutes = (block: Block, day: Day, week: number, withOption
  * Starting a session in a later week leaves the skipped ones behind. Null once nothing is left ahead.
  */
 export function nextSession(blocks: Block[], workouts: Workout[]): { block: string; week: number; day: string } | null {
-  const mine = workouts.filter((w) => !w.deleted && blocks.some((b) => b.id === w.block))
+  const mine = workouts.filter((w) => !w.deleted && w.day !== EXTRA && blocks.some((b) => b.id === w.block))
   const done = new Set(mine.map((w) => `${w.block}:${w.week}:${w.day}`))
   const last = mine.sort((a, b) => b.startedAt - a.startedAt)[0]
   const from = last ? blocks.findIndex((b) => b.id === last.block) : 0

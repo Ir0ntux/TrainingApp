@@ -34,4 +34,4 @@ export const newId = () =>
 
 /** Minutes as hours and minutes, such as 1 h 30. */
 export const hours = (m: number) =>
-  m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`
+  m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`

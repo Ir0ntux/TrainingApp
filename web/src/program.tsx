@@ -4,7 +4,7 @@ import { AVOIDABLE, CARDIO_TARGET, GOALS, cardioMinutes, generateBlocks, steadyC
 import { currentCycle, estimateMinutes } from '../../shared/program.ts'
 import type { Block, Cycle, Goal, Inputs, Item } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
-import { hours, newId, target } from './format.ts'
+import { newId, target } from './format.ts'
 import { Stepper } from './stepper.tsx'
 import { saveCycle, useApp } from './store.ts'
 
@@ -106,7 +106,7 @@ function Questions({ start, replacing, onDraft, onCancel }: {
         <div class="rir five">
           {[150, 210, 240, 300, 360].map((n) => <button key={n} type="button" aria-pressed={cardioGoal === n} onClick={() => setCardioGoal(n)}>{n / 60}</button>)}
         </div>
-        <p>2.5 hours is the health guideline. Time beyond your sessions is logged as extra cardio.</p>
+        <p>2.5 hours is the health guideline. Cardio outside your sessions is logged on the Today screen.</p>
       </fieldset>
       <fieldset>
         <legend>Anything to leave out?</legend>
@@ -176,7 +176,7 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
                 {cardio > 0 && ` Sessions hold ${cardio} minutes of cardio.`}
               </p>
               {block.weeks.some((w) => w.cardio) && (
-                <p>Total cardio goal by week: {block.weeks.map((w) => hours(w.cardio ?? 0)).join(', ')}. {cardio > 0 ? 'Make up the rest outside sessions.' : 'This is done outside sessions.'}</p>
+                <p>Total cardio goal by week: {block.weeks.map((w) => `${Math.floor((w.cardio ?? 0) / 60)}:${String((w.cardio ?? 0) % 60).padStart(2, '0')}`).join(', ')} hours. {cardio > 0 ? 'Make up the rest outside sessions.' : 'This is done outside sessions.'}</p>
               )}
               {cycle.changes.filter((c) => c.block === block.id).map((c) => (
                 <p key={c.at}><em>Changed {new Date(c.at).toLocaleDateString()}: {c.reason}</em></p>

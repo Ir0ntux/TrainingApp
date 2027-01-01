@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { createApp } from '../server/app.ts'
 import { openStore } from '../server/db.ts'
+import { weekOf } from '../shared/stats.ts'
+import { sample } from './sample.ts'
 
 const shots = process.env.SHOTS
 const store = openStore(join(mkdtempSync(join(tmpdir(), 'training-e2e-')), 'a.db'))
@@ -90,7 +92,8 @@ await page.getByRole('dialog').getByRole('button', { name: 'Finish session' }).c
 await until('finished on the server', () => store.getState().workouts[0]?.effort === 6)
 assert.ok(store.getState().sets.some((s) => s.weight === 190))
 
-await button('History').click()
+await button('Progress').click()
+await button('Sessions').click()
 await shot('6-history')
 await button(/Lower body/).click()
 await button('Edit notes').waitFor()
@@ -109,7 +112,7 @@ await shot('7-last-time')
 await button('Back').click()
 await button('Program').click()
 for (const g of ['Health and longevity', 'Lose weight', 'Golf and rotational power', 'Flexibility']) await page.getByRole('button', { name: g }).click()
-await button('5').click()
+await page.getByRole('group', { name: 'Training days a week' }).getByRole('button', { name: '5' }).click()
 await shot('8-goals')
 await button('Write my program').click()
 await page.getByText('Lower body').first().click()
@@ -159,6 +162,51 @@ assert.ok(await button('Save changes').isDisabled())
 await page.getByLabel(/Why change it now/).fill('Sore back after travel')
 await button('Save changes').click()
 await page.getByText(/Sore back after travel/).waitFor()
+
+// Cardio outside sessions counts toward the week.
+await button('Today').click()
+await page.getByText(/^0 min of 1 h 30 min this week/).waitFor()
+await button('Log cardio').click()
+await button('Treadmill walk, on an incline').click()
+await page.getByLabel('Minutes', { exact: true }).fill('40')
+await shot('14-cardio')
+await button('Save').click()
+await page.getByText(/^40 min of 1 h 30 min this week/).waitFor()
+
+// Plan a cycle with cardio and stretching kept outside the sessions.
+await button('Program').click()
+await button('Plan a new cycle').click()
+await button('Separate').click()
+await page.getByRole('group', { name: 'Days for arms, shoulders and grip' }).getByRole('button', { name: '2' }).click()
+await shot('15-questions')
+await button('Write my program').click()
+await page.getByText('Arms, shoulders and grip A').first().waitFor()
+await shot('16-lift-only')
+
+// A finished block: charts, a check-in, and the review that shapes the next block.
+const monday = new Date(Date.parse(weekOf(new Date().toISOString().slice(0, 10))) - 28 * 86400000).toISOString().slice(0, 10)
+const past = sample({ start: monday, gain: 0, loss: 0 })
+past.cycle.createdAt = past.cycle.updatedAt = Date.now() + 1000
+store.sync(past.workouts, past.sets, [past.cycle], past.checkins)
+await page.reload()
+await button(/The Return block is over/).click()
+await page.getByText('Return block review').waitFor()
+await page.getByText('Estimated one-rep max').waitFor()
+await shot('17-progress')
+await page.getByRole('img', { name: /^Cardio each week/ }).hover()
+await page.getByText(/week of/).first().waitFor()
+await button('Add a check-in').click()
+await page.getByRole('textbox', { name: /^Body weight/ }).fill('abc')
+await button('Save check-in').click()
+await page.getByText('Check the number for body weight.').waitFor()
+await page.getByRole('textbox', { name: /^Body weight/ }).fill('196.5')
+await page.getByRole('textbox', { name: /^Toe reach/ }).fill('-1.5')
+await shot('18-check-in')
+await button('Save check-in').click()
+await until('check-in on the server', () => store.getState().checkins.some((c) => c.weight === 196.5 && c.toes === -1.5))
+await button('Update Build').click()
+await page.getByText('Return block review').waitFor({ state: 'detached' })
+await until('review on the server', () => store.getState().cycles.some((c) => c.reviewed?.length === 1 && c.changes.length > 0))
 
 const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
 assert.ok(wide <= 0, `Page is ${wide}px too wide`)

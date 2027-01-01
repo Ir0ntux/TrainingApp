@@ -27,9 +27,11 @@ interface Props {
   goal?: { name: string; value: number }
   /** How a date reads, such as "Week of Mon, Jan 4". */
   when?: (date: string) => string
+  /** What the headline number covers, such as "this week". */
+  latest?: string
 }
 
-export function Chart({ title, unit, points, kind = 'line', raw = [], goal, when = showDate }: Props) {
+export function Chart({ title, unit, points, kind = 'line', raw = [], goal, when = showDate, latest }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [width, setWidth] = useState(340)
   const [at, setAt] = useState<number | null>(null)
@@ -68,7 +70,7 @@ export function Chart({ title, unit, points, kind = 'line', raw = [], goal, when
 
   return (
     <section class="card chart">
-      <header><h2>{title}</h2><b>{last.value} {unit}</b></header>
+      <header><h2>{title}</h2><b>{last.value} {unit}{latest && <small> {latest}</small>}</b></header>
       <output>{chosen !== null && <><strong>{points[chosen]!.value} {unit}</strong> {when(points[chosen]!.date)}</>}</output>
       <svg ref={svg} tabIndex={0} role="img" aria-label={`${title}, from ${points[0]!.value} to ${last.value} ${unit}. Use the arrow keys to read each value.`}
         onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setAt(null)} onKeyDown={keys}>

@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { fitToGym, getExercise } from '../../shared/exercises.ts'
 import { steadyChoices } from '../../shared/generate.ts'
 import { blockToReview } from '../../shared/review.ts'
-import { cardioDone } from '../../shared/stats.ts'
+import { weekOf, weekly } from '../../shared/stats.ts'
 import { EXTRA, carriedSwaps, currentBlocks, currentCycle, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
 import { describeCuts, returning, shorten, withReturning } from '../../shared/shorten.ts'
 import type { Item, Plan } from '../../shared/types.ts'
@@ -41,11 +41,15 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
   const plan: Plan = logged?.plan ?? (short ? { ...full, items: short.items, minutes: limit!, left: short.left } : { ...full, items: whole })
   const shownAs = (i: Item) => (logged ?? { swaps }).swaps[i.id]?.ex ?? i.ex
 
-  const goal = block.weeks[pick.week - 1]?.cardio
-  const cardio = cardioDone(block.id, pick.week, app.workouts, app.sets, app.cycles)
+  // Cardio runs by calendar week, so a walk on the weekend still counts after the last session.
+  const trained = all.filter((w) => w.day !== EXTRA && weekOf(w.date) === weekOf(localDate()) && blocks.some((b) => b.id === w.block))
+    .sort((a, b) => b.startedAt - a.startedAt)[0]
+  const now = trained ?? next ?? pick
+  const goal = blocks.find((b) => b.id === now.block)?.weeks[now.week - 1]?.cardio
+  const cardio = weekly(app.workouts, app.sets, app.cycles, localDate(), 1)[0]?.cardio ?? 0
   const [walking, setWalking] = useState(false)
   const following = blocks[blocks.indexOf(block) + 1]
-  const review = cycle && blockToReview(cycle, app.workouts)
+  const review = cycle && blockToReview(cycle, app.workouts, localDate())
 
   const begin = () => {
     const id = newId()
@@ -70,7 +74,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
       </header>
 
       {review && (
-        <button class="resume" onClick={onReview}><span>{review.block.name} is done. See how it went before {review.next.name} starts.</span><b>Review</b></button>
+        <button class="resume" onClick={onReview}><span>The {review.block.name} block is over. See how it went before {review.next.name} starts.</span><b>Review</b></button>
       )}
       {!cycle && (
         <button class="resume" onClick={onPlan}>
@@ -101,11 +105,11 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
       {goal !== undefined && (
         <section class="card Condition cardio">
           <div><h2>Cardio</h2><p>{hours(cardio)} of {hours(goal)} this week</p></div>
-          <button onClick={() => setWalking(true)}>Log extra</button>
+          <button onClick={() => setWalking(true)}>Log cardio</button>
           <progress max={goal} value={Math.min(goal, cardio)} aria-label="Cardio toward this week's goal" />
         </section>
       )}
-      {walking && <ExtraCardio block={block.id} week={pick.week} usual={cycle?.inputs.cardio} onClose={() => setWalking(false)} />}
+      {walking && <ExtraCardio block={now.block} week={now.week} usual={cycle?.inputs.cardio} onClose={() => setWalking(false)} />}
 
       <section class={`card plan ${day.type}`}>
         <h2>{day.name}</h2>
@@ -156,13 +160,13 @@ function ExtraCardio({ block, week, usual, onClose }: { block: string; week: num
     const at = date === localDate() ? Date.now() : new Date(`${date}T12:00`).getTime()
     saveWorkout({
       id, block, week, day: EXTRA, date, startedAt: at, finishedAt: at, effort: null, notes: '', swaps: {}, deleted: false, updatedAt: 0,
-      plan: { name: 'Extra cardio', type: 'Condition', items: [{ id: EXTRA, ex, sets: 1, lo: seconds, hi: seconds, rest: 0, fixed: true }] },
+      plan: { name: 'Cardio', type: 'Condition', items: [{ id: EXTRA, ex, sets: 1, lo: seconds, hi: seconds, rest: 0, fixed: true }] },
     })
     saveSet({ id: newId(), workout: id, item: EXTRA, ex, n: 1, weight: null, reps: null, seconds, rir: null, deleted: false, updatedAt: 0 })
     onClose()
   }
   return (
-    <Sheet title="Log extra cardio" onClose={onClose}>
+    <Sheet title="Log cardio" onClose={onClose}>
       <div class="goals">
         {choices.map((c) => <button key={c.id} aria-pressed={ex === c.id} onClick={() => setEx(c.id)}>{c.name}</button>)}
       </div>
