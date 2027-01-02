@@ -98,7 +98,7 @@ export function parseCycle(v: unknown): Cycle {
   const r = obj(v, 'cycle')
   const i = obj(r.inputs, 'cycle inputs')
   return tidy<Cycle>({
-    id: id(r.id, 'id'), createdAt: time(r.createdAt, 'creation time'),
+    id: id(r.id, 'id'), createdAt: time(r.createdAt, 'creation time'), start: maybe(r.start, day),
     inputs: tidy<Cycle['inputs']>({
       goals: list(i.goals, 'goals', GOALS.length).map((g) => (GOALS.includes(g as Goal) ? (g as Goal) : fail('goal'))),
       days: int(i.days, 'days per week', 2, 7), minutes: int(i.minutes, 'session length', 30, 120),

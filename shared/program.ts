@@ -139,8 +139,49 @@ const DAY_MS = 86400000
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS)
 const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay()
 
+/** Every session has its own day of the week. */
+export const isScheduled = (blocks: Block[]) => blocks.every((b) => b.days.every((d) => d.weekday !== undefined))
+
+/** Days in the order they come round, beginning with the weekday the program starts on. */
+export const inOrder = (days: Day[], start?: string): Day[] => {
+  const first = start ? weekdayOf(start) : 0
+  return [...days].sort((a, b) => (((a.weekday ?? 0) - first + 7) % 7) - (((b.weekday ?? 0) - first + 7) % 7))
+}
+
+/** Seven-day stretch since the start that a session was meant for, from 0. Sessions are often a day early or some days late. */
+function stretchOf(w: Workout, day: Day, start: string): number {
+  const early = (day.weekday! - weekdayOf(w.date) + 7) % 7
+  const meant = daysBetween(start, w.date) + (early <= 1 ? early : early - 7)
+  return Math.max(0, Math.floor(meant / 7))
+}
+
 /**
- * The next session of a program with fixed training days. A program week lasts seven days from its
+ * The next session of a program with a start date. Each program week runs for seven days counted
+ * from that date. A missed week is not skipped: the program picks up where it was left.
+ */
+function nextFromStart(blocks: Block[], mine: Workout[], today: string, start: string): { block: string; week: number; day: string } | null {
+  const weeks = blocks.flatMap((b) => b.weeks.map((_, i) => ({ block: b, week: i + 1 })))
+  const logged = (at: number) => mine.filter((w) => w.block === weeks[at]!.block.id && w.week === weeks[at]!.week)
+  const since = Math.max(0, daysBetween(start, today))
+  let at = Math.max(0, weeks.findLastIndex((_, i) => logged(i).length > 0))
+  const stretches = logged(at).flatMap((w) => {
+    const day = weeks[at]!.block.days.find((d) => d.id === w.day)
+    return day ? [stretchOf(w, day, start)] : []
+  })
+  if (stretches.length && Math.floor(since / 7) > Math.min(...stretches)) at++
+  const offset = (d: Day) => (d.weekday! - weekdayOf(start) + 7) % 7
+  for (; at < weeks.length; at++) {
+    const { block, week } = weeks[at]!
+    const had = new Set(logged(at).map((w) => w.day))
+    const open = inOrder(block.days, start).filter((d) => !had.has(d.id))
+    const day = open.find((d) => offset(d) >= since % 7) ?? open[0]
+    if (day) return { block: block.id, week, day: day.id }
+  }
+  return null
+}
+
+/**
+ * The next session of a program with fixed training days and no start date. A program week lasts seven days from its
  * first session, so a missed day can be made up within the week and is dropped after it. Today's own
  * session comes first, then the next one due, then anything missed.
  */
@@ -171,9 +212,9 @@ function nextScheduled(blocks: Block[], mine: Workout[], today: string): { block
  * The next session to do. It looks at the week last trained first, then moves forward.
  * Starting a session in a later week leaves the skipped ones behind. Null once nothing is left ahead.
  */
-export function nextSession(blocks: Block[], workouts: Workout[], today?: string): { block: string; week: number; day: string } | null {
+export function nextSession(blocks: Block[], workouts: Workout[], today?: string, start?: string): { block: string; week: number; day: string } | null {
   const mine = workouts.filter((w) => !w.deleted && isPlanned(w) && blocks.some((b) => b.id === w.block))
-  if (today && blocks.every((b) => b.days.every((d) => d.weekday !== undefined))) return nextScheduled(blocks, mine, today)
+  if (today && isScheduled(blocks)) return start ? nextFromStart(blocks, mine, today, start) : nextScheduled(blocks, mine, today)
   const done = new Set(mine.map((w) => `${w.block}:${w.week}:${w.day}`))
   const last = mine.sort((a, b) => b.startedAt - a.startedAt)[0]
   const from = last ? blocks.findIndex((b) => b.id === last.block) : 0

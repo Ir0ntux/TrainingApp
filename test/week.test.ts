@@ -3,9 +3,10 @@ import { test } from 'node:test'
 import { parseCycle } from '../server/validate.ts'
 import { DEFAULT_SETTINGS, EQUIPMENT, getExercise } from '../shared/exercises.ts'
 import { PROGRAMS, STARTER_WEEK, generateBlocks, trainingDays, weekFrom } from '../shared/generate.ts'
-import { estimateMinutes, itemMinutes, nextSession } from '../shared/program.ts'
+import { estimateMinutes, inOrder, itemMinutes, nextSession } from '../shared/program.ts'
 import { advise, stepWeight } from '../shared/progress.ts'
 import { QUICK_TIMES, quickPlan, quickTypes } from '../shared/quick.ts'
+import { blockToReview } from '../shared/review.ts'
 import { warmUp } from '../shared/warmup.ts'
 import type { Block, DayType, Inputs, ProgramType, Workout } from '../shared/types.ts'
 
@@ -140,4 +141,36 @@ test('kettlebell weights come from barbell maxes, then step up once reps run out
   const past = (reps: number) => [{ at: 86400000, sets: [{ id: 's', workout: 'w', item: 'i', ex: 'kb-press', n: 1, weight: 35, reps, seconds: null, rir: 2, deleted: false, updatedAt: 1 }] }]
   assert.deepEqual([advise(press, getExercise('kb-press'), past(8), g, today)].map((a) => [a.weight, a.reps]), [[35, 9]])
   assert.equal(advise(press, getExercise('kb-press'), past(13), g, today).weight, 44)
+})
+
+test('with a start date, week 1 begins on it and weeks run from it', () => {
+  // The sessions are on Sunday, Tuesday and Thursday.
+  const from = (start: string) => (today: string, ...list: Parameters<typeof logged>) => {
+    const n = nextSession(blocks, logged(...list), today, start)
+    return n && [blocks.findIndex((b) => b.id === n.block), n.week, blocks.find((b) => b.id === n.block)!.days.findIndex((d) => d.id === n.day)]
+  }
+  const sunday = from('2027-01-03')
+  assert.deepEqual(sunday('2027-01-01'), [0, 1, 0], 'made on Friday, starts on Sunday')
+  assert.deepEqual(sunday('2027-01-03'), [0, 1, 0])
+  assert.deepEqual(sunday('2027-01-03', ['2027-01-01', 1, 2]), [0, 1, 0], 'a session before the start does not use up week 1')
+  assert.deepEqual(sunday('2027-01-06', ['2027-01-03', 1, 0]), [0, 1, 2])
+  assert.deepEqual(sunday('2027-01-08', ['2027-01-03', 1, 0], ['2027-01-07', 1, 2]), [0, 1, 1], 'a missed day can be made up')
+  assert.deepEqual(sunday('2027-01-10', ['2027-01-05', 1, 1]), [0, 2, 0], 'a new week begins on Sunday even if the last one began late')
+  assert.deepEqual(sunday('2027-01-10', ['2027-01-09', 2, 0]), [0, 2, 1], 'done a day early')
+  assert.deepEqual(sunday('2027-02-01', ['2027-01-05', 1, 1]), [0, 2, 1], 'after weeks away it picks up where it was')
+  const wednesday = from('2027-01-06')
+  assert.deepEqual(wednesday('2027-01-02'), [0, 1, 2], 'a Wednesday start begins with Thursday')
+  assert.deepEqual(wednesday('2027-01-08', ['2027-01-07', 1, 2]), [0, 1, 0], 'then Sunday, in the same week')
+  assert.deepEqual(wednesday('2027-01-14', ['2027-01-07', 1, 2], ['2027-01-10', 1, 0]), [0, 2, 2])
+  assert.deepEqual(inOrder(blocks[0]!.days, '2027-01-06').map((d) => d.weekday), [4, 0, 2])
+})
+
+test('a block is not called over on the Monday after a Sunday session', () => {
+  const cycle = { id: 'c', createdAt: 1, inputs: answers('general', WEEK), blocks, changes: [], deleted: false, updatedAt: 1 }
+  const list = logged(['2027-01-24', 4, 0])
+  assert.equal(blockToReview({ ...cycle, start: '2027-01-03' }, list, '2027-01-25'), null)
+  assert.ok(blockToReview({ ...cycle, start: '2027-01-03' }, list, '2027-01-31'))
+  const sent = JSON.parse(JSON.stringify({ ...cycle, start: '2027-01-03' }))
+  assert.equal(parseCycle(sent).start, '2027-01-03')
+  assert.ok(!('start' in parseCycle({ ...sent, start: undefined })))
 })
