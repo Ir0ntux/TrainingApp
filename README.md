@@ -1,4 +1,4 @@
-# TrainingApp
+# First Step Athletics
 
 A self-hosted app for planning and logging strength, conditioning and mobility work from your phone. It runs on your own server, and your data stays there.
 
@@ -6,6 +6,7 @@ A self-hosted app for planning and logging strength, conditioning and mobility w
 
 ## What works now
 
+- Share one server with the people you live with. Each person has their own password, program, history and check-ins. The equipment list is shared.
 - Tick the equipment you own. Anything you don't have is replaced with an exercise you can do.
 - Rank your goals, then pick training days and session length. The app drafts a 12-week cycle in three blocks for you to check and edit.
 - Keep cardio and stretching outside your sessions if you like. Every training day is then a lifting day, and up to two can be for arms, shoulders and grip.
@@ -38,7 +39,9 @@ echo "TZ=America/Chicago" > .env    # use your own time zone
 docker compose up -d --build
 ```
 
-Open `http://<server address>:8080` right away and set a password. Whoever opens the app first sets it.
+Open `http://<server address>:8080` right away and create your profile. Whoever opens the app first does this.
+
+To add someone, go to **My gym**, then **People**. They open the app on their own phone, choose their name and set a password. Anyone on your network can see the names on the sign-in screen, and a new profile belongs to whoever sets its password first.
 
 Do not forward this port from your router. The app is built for a home network, not the open internet.
 
@@ -95,13 +98,15 @@ git pull
 docker compose up -d --build
 ```
 
+When an update changes how data is stored, the database as it was is kept beside the new one, named `training.db.before-update-` and a number. Updating from a version without profiles puts everything logged so far in the first profile, with the same password.
+
 ## Forgot the password
 
 ```sh
-docker compose exec app npm run reset-password
+docker compose exec app npm run reset-password -- "Name"
 ```
 
-Then open the app and set a new one. Your training data is not touched.
+Then open the app, choose that profile and set a new one. Training data is not touched, and other people stay signed in.
 
 ## Develop
 
@@ -121,3 +126,5 @@ npm run build && npm run test:e2e    # needs: npx playwright install chromium
 | `shared/` | Exercise library, the program, and the rules both sides use |
 | `server/` | HTTP server, SQLite database, sign-in, backups |
 | `web/` | The phone app, in Preact |
+
+The name and logo are in `shared/brand.ts`. `npm run icons` redraws the phone icons from it. The fonts in `web/src/fonts/` are under the SIL Open Font License.

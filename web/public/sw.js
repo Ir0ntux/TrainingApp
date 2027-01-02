@@ -1,6 +1,6 @@
 // Keeps the app's own files on the phone so it opens without a connection.
 // Training data is handled separately, in web/src/store.ts.
-const CACHE = 'app-v1'
+const CACHE = 'app-v2'
 
 /** Store a page only once every file it refers to is stored, so an update is never half there. */
 async function keep(response) {
@@ -21,7 +21,10 @@ self.addEventListener('install', (e) => {
   self.skipWaiting()
   e.waitUntil(fetch('/', { cache: 'no-cache' }).then(keep))
 })
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name)
+  await self.clients.claim()
+})()))
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)

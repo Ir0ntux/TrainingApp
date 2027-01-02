@@ -167,7 +167,18 @@ export interface Settings {
   equipment: string[]
 }
 
+/** One person's training on a shared server. */
+export interface Profile {
+  id: string
+  /** Empty only for data logged before profiles existed, until its owner adds a name. */
+  name: string
+  /** False until the person has set a password. */
+  claimed: boolean
+}
+
 export interface State {
+  /** True once anyone has logged in the current unit, which fixes it for everyone. */
+  unitLocked: boolean
   settings: Settings
   workouts: Workout[]
   sets: SetLog[]

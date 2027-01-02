@@ -1,11 +1,13 @@
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { currentBlocks, nextSession } from '../../shared/program.ts'
+import { Brand } from './brand.tsx'
 import { Gym } from './gym.tsx'
+import { NameMe, People, SignIn } from './people.tsx'
 import { Progress } from './progress.tsx'
 import { Program } from './program.tsx'
 import { Session } from './session.tsx'
-import { retry, signIn, useApp } from './store.ts'
+import { refresh, useApp } from './store.ts'
 import { Today } from './today.tsx'
 
 type Tab = 'today' | 'program' | 'progress' | 'gym'
@@ -20,14 +22,15 @@ export function App() {
   if (app.auth === 'unreachable') {
     return (
       <main class="center">
+        <Brand large />
         <h1>Cannot reach your server</h1>
         <p>Check that this device is on your home network and that the server is running.</p>
-        <button class="primary" onClick={() => void retry()}>Try again</button>
+        <button class="primary" onClick={() => void refresh()}>Try again</button>
       </main>
     )
   }
   if (app.auth === 'setup' || app.auth === 'login') return <SignIn first={app.auth === 'setup'} />
-  if (!app.settings.ready) return <main><Gym first /></main>
+  if (!app.settings.ready) return <><Brand /><main><Gym first /></main></>
 
   const workout = open && app.workouts.find((w) => w.id === open && !w.deleted)
   if (workout) return <Session key={workout.id} workout={workout} onClose={() => { setOpen(null); scrollTo(0, 0) }} />
@@ -36,12 +39,14 @@ export function App() {
   const show = (id: string) => { setOpen(id); scrollTo(0, 0) }
   return (
     <>
+      <Brand />
       <main>
         <SyncNote />
+        {app.profile?.name === '' && <NameMe />}
         {tab === 'today' && <Today key={JSON.stringify(nextSession(currentBlocks(app.cycles), app.workouts))} onOpen={show} onPlan={() => go('program')} onReview={() => go('progress')} />}
         {tab === 'program' && <Program onStarted={() => go('today')} />}
         {tab === 'progress' && <Progress onOpen={show} />}
-        {tab === 'gym' && <Gym />}
+        {tab === 'gym' && <><Gym key={app.gymRevision} /><People /></>}
       </main>
       <nav class="tabs">
         {TABS.map(([id, label]) => (
@@ -61,40 +66,6 @@ export function SyncNote() {
   }
   if (app.offline) return <p class="note">Server out of reach. You can keep logging.</p>
   return null
-}
-
-function SignIn({ first }: { first: boolean }) {
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const submit = async (e: Event) => {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await signIn(first ? 'setup' : 'login', password)
-    } catch (err) {
-      setError((err as Error).message)
-      setBusy(false)
-    }
-  }
-  return (
-    <main class="center">
-      <form onSubmit={submit}>
-        <h1>{first ? 'Set a password' : 'Sign in'}</h1>
-        {first && <p>This protects your training log on your home network. Use at least 8 characters.</p>}
-        <input type="text" name="username" autocomplete="username" value="training" hidden readOnly />
-        <label>
-          Password
-          <input type="password" name="password" required minLength={first ? 8 : 1} value={password}
-            autocomplete={first ? 'new-password' : 'current-password'}
-            onInput={(e) => setPassword(e.currentTarget.value)} />
-        </label>
-        {error && <p class="note bad" role="alert">{error}</p>}
-        <button class="primary" disabled={busy}>{first ? 'Set password' : 'Sign in'}</button>
-      </form>
-    </main>
-  )
 }
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {

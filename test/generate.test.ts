@@ -132,8 +132,8 @@ test('a database from the first version opens with its sessions intact', () => {
   const store = openStore(file)
   const inputs: Inputs = { goals: ['health'], days: 3, minutes: 45, returning: true }
   const cycle = { id: 'c', createdAt: 1, inputs, blocks: generateBlocks('c', inputs, FULL), changes: [], deleted: false, updatedAt: 1 }
-  store.sync([], [], [parseCycle(JSON.parse(JSON.stringify(cycle)))])
-  const state = store.getState()
+  store.sync('first', [], [], [parseCycle(JSON.parse(JSON.stringify(cycle)))])
+  const state = store.getState('first')
   assert.equal(state.workouts[0]!.plan, null)
   assert.deepEqual(state.cycles, [cycle])
   store.close()
