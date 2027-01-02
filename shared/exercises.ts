@@ -28,17 +28,20 @@ export const EQUIPMENT: { id: string; name: string }[] = [
   { id: 'throwing', name: 'Room to throw a ball at a wall or overhead' },
 ]
 
-/** A new install starts with no equipment. Each person picks theirs on first run. */
-export const DEFAULT_SETTINGS: Settings = {
-  ready: false,
-  unit: 'lb',
-  smallestPlate: 2.5,
-  dumbbells: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50],
-  kettlebells: [],
-  kettlebellPairs: [],
-  stackStep: 5,
-  equipment: [],
+/** Typical home gym weights, used until someone enters their own. */
+export const USUAL: Record<Settings['unit'], Pick<Settings, 'smallestPlate' | 'stackStep' | 'dumbbells' | 'kettlebells' | 'kettlebellPairs'>> = {
+  lb: { smallestPlate: 2.5, stackStep: 5, dumbbells: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50], kettlebells: [18, 26, 35, 44, 53], kettlebellPairs: [] },
+  kg: { smallestPlate: 1.25, stackStep: 2.5, dumbbells: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24], kettlebells: [8, 12, 16, 20, 24], kettlebellPairs: [] },
 }
+
+/** Left out for everyone until they say otherwise. Few homes have room to throw a ball. */
+export const LEFT_OUT = ['throwing']
+
+/** What one person's sessions can use: all the equipment, apart from what they leave out. */
+export const equipmentFor = (leftOut: string[], kettlebellPairs: number[]) =>
+  EQUIPMENT.map((e) => e.id).filter((e) => (e === 'kbpair' ? kettlebellPairs.length > 0 && !leftOut.includes('kettlebells') : !leftOut.includes(e)))
+
+export const DEFAULT_SETTINGS: Settings = { ready: true, unit: 'lb', ...USUAL.lb, equipment: equipmentFor(LEFT_OUT, []) }
 
 type Extra = Partial<Omit<Exercise, 'id' | 'name' | 'pattern' | 'kind' | 'needs'>>
 const ex = (

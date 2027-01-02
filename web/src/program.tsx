@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { EXERCISES, getExercise } from '../../shared/exercises.ts'
+import { EQUIPMENT, EXERCISES, getExercise } from '../../shared/exercises.ts'
 import { AVOIDABLE, CARDIO_TARGET, DAY_TYPES, GOALS, PROGRAMS, STARTER_WEEK, cardioMinutes, generateBlocks, steadyChoices, trainingDays, weekFrom } from '../../shared/generate.ts'
 import { currentCycle, estimateMinutes } from '../../shared/program.ts'
 import type { Block, Cycle, DayType, Goal, Inputs, Item, ProgramType } from '../../shared/types.ts'
@@ -42,6 +42,7 @@ function Questions({ start, replacing, onDraft, onCancel }: {
   const [ownWeek, setOwnWeek] = useState(!!start)
   const days = trainingDays(week)
   const bells = equipment.includes('kettlebells')
+  const leftOut = EQUIPMENT.filter((e) => !['kbpair', 'throwing'].includes(e.id) && !equipment.includes(e.id)).map((e) => e.name.toLowerCase())
   const needsBells = !bells && week.includes('kettlebell')
   const choose = (p: ProgramType) => {
     setProgram(p)
@@ -83,7 +84,7 @@ function Questions({ start, replacing, onDraft, onCancel }: {
         </div>
         <p>{days} training {days === 1 ? 'day' : 'days'} a week. A type you use twice gets a different session each time.</p>
         {ownWeek && <button type="button" class="quiet" onClick={() => { setOwnWeek(false); setWeek(STARTER_WEEK[program].map((d) => (d === 'kettlebell' && !bells ? 'bodyweight' : d))) }}>Use the suggested week</button>}
-        {needsBells && <p class="note bad">Tick Kettlebells in My gym to use kettlebell days.</p>}
+        {needsBells && <p class="note bad">You left kettlebells out in My gym. Bring them back there to use kettlebell days.</p>}
       </fieldset>
       <fieldset>
         <legend>What matters most? Tap in order, up to four.</legend>
@@ -138,6 +139,7 @@ function Questions({ start, replacing, onDraft, onCancel }: {
           ))}
         </div>
       </fieldset>
+      <p class="hint">{leftOut.length ? `Uses all the gym equipment except: ${leftOut.join(', ')}.` : 'Uses all the gym equipment.'} Change this in My gym.</p>
       {replacing && <p class="note">Starting a new cycle replaces the current one. Sessions you logged stay under Progress.</p>}
       <button class="primary" disabled={!goals.length || days < 2 || needsBells} onClick={() => onDraft({ program, week, goals, days, minutes, returning, cardio, cardioGoal, avoid, liftOnly })}>
         {days < 2 ? 'Pick at least two training days' : goals.length ? 'Write my program' : 'Pick at least one goal'}

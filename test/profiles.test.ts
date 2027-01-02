@@ -79,10 +79,12 @@ test('a page left open as one person cannot read or write as another', async () 
   Object.assign(b.headers, stale)
 })
 
-test('the gym is shared, and its unit is fixed once anyone has logged a weight', async () => {
-  await b.call('PUT', '/api/settings', { ...DEFAULT_SETTINGS, ready: true, equipment: ['bike'] })
+test('weights are shared, left-out equipment is personal, and the unit is fixed once anyone has logged a weight', async () => {
+  await b.call('PUT', '/api/settings', { ...DEFAULT_SETTINGS, kettlebells: [35], equipment: ['bike'] })
   const state = (await a.call('GET', '/api/state')).body
-  assert.deepEqual(state.settings.equipment, ['bike'])
+  assert.deepEqual(state.settings.kettlebells, [35])
+  assert.deepEqual(state.settings.equipment, DEFAULT_SETTINGS.equipment)
+  assert.deepEqual((await b.call('GET', '/api/state')).body.settings.equipment, ['bike'])
   assert.equal(state.unitLocked, true)
   assert.equal((await b.call('PUT', '/api/settings', { ...DEFAULT_SETTINGS, unit: 'kg' })).status, 409)
 })
@@ -151,6 +153,22 @@ test('updating keeps the password, the sign-in and every record as the first pro
   s.close()
   assert.ok(existsSync(`${file}.before-update-3`))
   openStore(file).close()
+})
+
+test('a gym saved before the full list was the default keeps what it did not have', () => {
+  const s = openStore(':memory:')
+  assert.deepEqual(s.getSettings('new'), DEFAULT_SETTINGS)
+  assert.ok(!DEFAULT_SETTINGS.equipment.includes('throwing'))
+  const { kettlebells: _, kettlebellPairs: __, ...older } = DEFAULT_SETTINGS
+  const had = DEFAULT_SETTINGS.equipment.filter((e) => !['log', 'kettlebells', 'nordic'].includes(e))
+  s.setKv('settings', JSON.stringify({ ...older, unit: 'kg', equipment: had }))
+  const expected = DEFAULT_SETTINGS.equipment.filter((e) => e !== 'log')
+  assert.deepEqual(s.getSettings('a').equipment, expected, 'equipment newer than the gym is added')
+  assert.deepEqual(s.getSettings('a').kettlebells, [8, 12, 16, 20, 24])
+  s.saveSettings('a', { ...s.getSettings('a'), kettlebellPairs: [16], equipment: ['bike', 'kettlebells'] })
+  assert.deepEqual(s.getSettings('a').equipment, ['kettlebells', 'kbpair', 'bike'])
+  assert.deepEqual(s.getSettings('b').equipment.filter((e) => e !== 'kbpair'), expected, 'one person leaving things out changes nobody else')
+  s.close()
 })
 
 test('updating an unused install still starts at the first setup', () => {
