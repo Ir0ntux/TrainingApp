@@ -3,13 +3,15 @@ import { fitToGym, getExercise } from '../../shared/exercises.ts'
 import { steadyChoices } from '../../shared/generate.ts'
 import { blockToReview } from '../../shared/review.ts'
 import { weekOf, weekly } from '../../shared/stats.ts'
-import { EXTRA, carriedSwaps, currentBlocks, currentCycle, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
+import { EXTRA, QUICK, isPlanned, carriedSwaps, currentBlocks, currentCycle, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
+import { QUICK_TIMES, quickPlan, quickTypes, type QuickType } from '../../shared/quick.ts'
 import { describeCuts, returning, shorten, withReturning } from '../../shared/shorten.ts'
 import { answerVolume, volumeChanges } from '../../shared/volume.ts'
-import type { Item, Plan } from '../../shared/types.ts'
+import type { Inputs, Item, Plan } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
 import { Stepper } from './stepper.tsx'
-import { hours, localDate, newId, showDate, target } from './format.ts'
+import { WEEKDAYS, hours, localDate, newId, showDate, target } from './format.ts'
+import { WarmUp } from './warmup.tsx'
 import { saveCycle, saveSet, saveWorkout, useApp } from './store.ts'
 
 /** Minutes offered when there is less time than planned. */
@@ -19,7 +21,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
   const app = useApp()
   const cycle = currentCycle(app.cycles)
   const blocks = currentBlocks(app.cycles)
-  const next = nextSession(blocks, app.workouts)
+  const next = nextSession(blocks, app.workouts, localDate())
   const end = blocks.at(-1)!
   const [pick, setPick] = useState(next ?? { block: end.id, week: end.weeks.length, day: end.days[0]!.id })
   const [minutes, setMinutes] = useState<number | null>(null)
@@ -43,7 +45,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
   const shownAs = (i: Item) => (logged ?? { swaps }).swaps[i.id]?.ex ?? i.ex
 
   // Cardio runs by calendar week, so a walk on the weekend still counts after the last session.
-  const trained = all.filter((w) => w.day !== EXTRA && weekOf(w.date) === weekOf(localDate()) && blocks.some((b) => b.id === w.block))
+  const trained = all.filter((w) => isPlanned(w) && weekOf(w.date) === weekOf(localDate()) && blocks.some((b) => b.id === w.block))
     .sort((a, b) => b.startedAt - a.startedAt)[0]
   const now = trained ?? next ?? pick
   const goal = blocks.find((b) => b.id === now.block)?.weeks[now.week - 1]?.cardio
@@ -53,6 +55,11 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
   const review = cycle && blockToReview(cycle, app.workouts, localDate())
 
   const offer = cycle && volumeChanges(cycle, app.workouts, app.sets)[0]
+
+  const fixed = block.days.every((d) => d.weekday !== undefined)
+  const due = next && blocks.find((b) => b.id === next.block)!.days.find((d) => d.id === next.day)!
+  const weekday = new Date().getDay()
+  const resting = fixed && due && due.weekday !== weekday
 
   const begin = () => {
     const id = newId()
@@ -65,6 +72,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
 
   return (
     <>
+      <Quick block={now.block} week={now.week} at={Math.max(0, blocks.findIndex((b) => b.id === now.block))} inputs={cycle?.inputs} onOpen={onOpen} />
       <header class="top">
         <h1>{block.name} block</h1>
         {cycle && <p>Block {blocks.indexOf(block) + 1} of {blocks.length}{block.aim && `. ${block.aim}`}</p>}
@@ -74,6 +82,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
           ))}
         </div>
         <p>{block.weeks[pick.week - 1]!.note}</p>
+        {resting && !unfinished && <p><b>{blocks.flatMap((b) => b.days).some((d) => d.weekday === weekday) ? `${WEEKDAYS[weekday]}'s session is done.` : `${WEEKDAYS[weekday]} is a day off.`}</b> Next is {due.name}, planned for {WEEKDAYS[due.weekday!]}.</p>}
       </header>
 
       {review && (
@@ -111,7 +120,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
           const w = live.find((x) => x.week === pick.week && x.day === d.id)
           return (
             <button key={d.id} class={d.type} aria-pressed={d.id === day.id} onClick={() => setPick({ ...pick, day: d.id })}>
-              <span>{d.name}</span>
+              <span>{d.weekday !== undefined && <em>{WEEKDAYS[d.weekday]}</em>}{d.name}</span>
               <small>{w ? (w.finishedAt ? 'Done' : 'Open') : d.type === 'Lift' ? 'Lift' : 'Cardio'}</small>
             </button>
           )
@@ -148,6 +157,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
               <li key={item.id}>
                 <b>{ex.name}</b>{item.optional && <em>Optional</em>}
                 <small>{target(item, ex, item.sets)}</small>
+                <WarmUp item={item} items={plan.items} exerciseFor={shownAs} />
               </li>
             )
           })}
@@ -160,6 +170,58 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
         <button class="quiet" onClick={() => setPick({ block: following.id, week: 1, day: following.days[0]!.id })}>Go to the {following.name} block</button>
       )}
     </>
+  )
+}
+
+/** A session made on the spot. The program's own sessions stay as they are. */
+function Quick({ block, week, at, inputs, onOpen }: { block: string; week: number; at: number; inputs?: Inputs; onOpen: (id: string) => void }) {
+  const app = useApp()
+  const { equipment } = app.settings
+  const [minutes, setMinutes] = useState(30)
+  const [type, setType] = useState<QuickType | ''>('')
+  const plan = type && quickPlan(type, minutes, inputs, at, equipment, app.sets)
+  const swaps = plan ? fitToGym(plan.items, {}, equipment) : {}
+  const exerciseFor = (i: Item) => swaps[i.id]?.ex ?? i.ex
+  const begin = () => {
+    const id = newId()
+    saveWorkout({
+      id, block, week, day: QUICK, date: localDate(), startedAt: Date.now(), finishedAt: null, effort: null, notes: '',
+      swaps, plan: plan as Plan, deleted: false, updatedAt: 0,
+    })
+    onOpen(id)
+  }
+  return (
+    <section class="card quick">
+      <h2>Quick session</h2>
+      <div class="times" role="group" aria-label="Minutes for a quick session">
+        {QUICK_TIMES.map((m) => <button key={m} aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} min</button>)}
+      </div>
+      <label>
+        Type of workout
+        <select value={type} onChange={(e) => setType(e.currentTarget.value as QuickType | '')}>
+          <option value="">Choose one</option>
+          {quickTypes(equipment).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </label>
+      {plan && (
+        <div class="plan">
+          <p>About {itemMinutes(plan.items, exerciseFor)} minutes. This is extra, so your planned session stays where it is.</p>
+          <ol>
+            {plan.items.map((item) => {
+              const ex = getExercise(exerciseFor(item))
+              return (
+                <li key={item.id}>
+                  <b>{ex.name}</b>
+                  <small>{target(item, ex, item.sets)}</small>
+                  <WarmUp item={item} items={plan.items} exerciseFor={exerciseFor} />
+                </li>
+              )
+            })}
+          </ol>
+          <button class="primary" onClick={begin}>Start quick session</button>
+        </div>
+      )}
+    </section>
   )
 }
 

@@ -61,8 +61,12 @@ test('a bad record is refused and nothing from that request is saved', async () 
 })
 
 test('settings are cleaned and saved', async () => {
-  const res = await call('PUT', '/api/settings', { ...DEFAULT_SETTINGS, smallestPlate: 1.25, dumbbells: [50, 5, 5], equipment: ['bike', 'nope'] })
-  assert.deepEqual(await res.json(), { ready: false, unit: 'lb', smallestPlate: 1.25, dumbbells: [5, 50], stackStep: 5, equipment: ['bike'] })
+  const res = await call('PUT', '/api/settings', { ...DEFAULT_SETTINGS, smallestPlate: 1.25, dumbbells: [50, 5, 5], kettlebells: [53, 35], kettlebellPairs: [53], equipment: ['bike', 'nope'] })
+  assert.deepEqual(await res.json(), { ready: false, unit: 'lb', smallestPlate: 1.25, dumbbells: [5, 50], kettlebells: [35, 53], kettlebellPairs: [53], stackStep: 5, equipment: ['bike'] })
+  // An older phone does not know about kettlebells, and must not clear them.
+  const { kettlebells: _, kettlebellPairs: __, ...older } = DEFAULT_SETTINGS
+  const again = await (await call('PUT', '/api/settings', { ...older, equipment: ['bike'] })).json() as typeof DEFAULT_SETTINGS
+  assert.deepEqual([again.kettlebells, again.kettlebellPairs], [[35, 53], [53]])
 })
 
 test('files outside the web folder are not served', async () => {

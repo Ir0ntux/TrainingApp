@@ -1,6 +1,6 @@
 import { EXERCISES, fitToGym, getExercise } from './exercises.ts'
 import { estimateMinutes } from './program.ts'
-import type { Block, Day, Goal, Inputs, Item } from './types.ts'
+import type { Block, Day, DayType, Goal, Inputs, Item, ProgramType } from './types.ts'
 
 /*
  * Writes a 12-week cycle from goals, days, session length and equipment.
@@ -15,6 +15,31 @@ export const GOALS: { id: Goal; name: string; short: string }[] = [
   { id: 'strength', name: 'Strength', short: 'strength' },
   { id: 'muscle', name: 'Build muscle', short: 'building muscle' },
 ]
+export const PROGRAMS: { id: ProgramType; name: string; about: string }[] = [
+  { id: 'general', name: 'General fitness', about: 'A mix of strength, muscle and conditioning.' },
+  { id: 'powerlifting', name: 'Powerlifting', about: 'Squat, bench press and deadlift come first, with heavier sets.' },
+  { id: 'golf', name: 'Golf and flexibility', about: 'Rotation, hips and trunk come first, with mobility work.' },
+  { id: 'kettlebell', name: 'Bodyweight and kettlebell', about: 'Swings, cleans, snatches, get-ups and bodyweight work. No bars or machines.' },
+]
+export const DAY_TYPES: { id: DayType; name: string }[] = [
+  { id: 'lower', name: 'Lower body' },
+  { id: 'upper', name: 'Upper body' },
+  { id: 'arms', name: 'Arms and shoulders' },
+  { id: 'full', name: 'Full body' },
+  { id: 'kettlebell', name: 'Kettlebell, full body' },
+  { id: 'bodyweight', name: 'Bodyweight, full body' },
+  { id: 'golf', name: 'Golf and flexibility' },
+  { id: 'cardio', name: 'Cardio' },
+  { id: 'off', name: 'Off' },
+]
+/** A starting week for each program type, Sunday first. The person changes it to suit. */
+export const STARTER_WEEK: Record<ProgramType, DayType[]> = {
+  general: ['off', 'lower', 'upper', 'off', 'cardio', 'full', 'off'],
+  powerlifting: ['off', 'lower', 'upper', 'off', 'lower', 'upper', 'off'],
+  golf: ['off', 'full', 'golf', 'off', 'full', 'golf', 'off'],
+  kettlebell: ['off', 'kettlebell', 'bodyweight', 'off', 'kettlebell', 'kettlebell', 'off'],
+}
+export const trainingDays = (week: DayType[]) => week.filter((d) => d !== 'off').length
 /** Lower end of the weekly health guideline for moderate activity. */
 export const CARDIO_TARGET = 150
 /** Patterns a person can leave out of their program. */
@@ -64,7 +89,8 @@ const EASE_IN = [
 ]
 const FULL = { note: 'Full sets. Add weight where the app suggests it.', setChange: 0 }
 
-function phases({ returning, goals, liftOnly, days }: Inputs): Phase[] {
+function phases(inputs: Inputs): Phase[] {
+  const { returning, liftOnly, days } = inputs
   const daily = !!liftOnly && days > 3
   const first: Phase = returning
     ? {
@@ -77,7 +103,7 @@ function phases({ returning, goals, liftOnly, days }: Inputs): Phase[] {
         main: [3, 8, 10], second: [3, 8, 10], other: [3, 10, 12], throws: 3, steady: 35, intervals: { rounds: 8, rest: 75 },
         weeks: [START, FULL, FULL, LIGHTER],
       }
-  const heavy = weigh(goals).strength >= 3
+  const heavy = weights(inputs).strength >= 3
   return [
     first,
     {
@@ -100,8 +126,16 @@ export function weigh(goals: Goal[]): Record<Goal, number> {
   return w
 }
 
-type LiftDay = 'arms' | 'arms2' | 'lower' | 'upper' | 'full' | 'fullA' | 'fullB' | 'lower2' | 'upper2'
-type DayKind = LiftDay | 'easy' | 'speed' | 'mixed'
+/** Goal weights, with the program type's own focus counted as a first choice. */
+function weights({ goals, program }: Inputs): Record<Goal, number> {
+  const w = weigh(goals)
+  if (program === 'powerlifting') w.strength = 4
+  if (program === 'golf') Object.assign(w, { rotation: 4, mobility: Math.max(3, w.mobility) })
+  return w
+}
+
+type LiftDay = 'kbA' | 'kbB' | 'kbC' | 'bwA' | 'bwB' | 'arms' | 'arms2' | 'lower' | 'upper' | 'full' | 'fullA' | 'fullB' | 'lower2' | 'upper2'
+type DayKind = LiftDay | 'golf' | 'golf2' | 'easy' | 'speed' | 'mixed'
 
 /** Which days make up the week. Hard days are spread out. */
 export function weekShape({ days, goals, returning, liftOnly, armDays = 0 }: Inputs, blockIndex: number): DayKind[] {
@@ -129,10 +163,38 @@ export function weekShape({ days, goals, returning, liftOnly, armDays = 0 }: Inp
   }
 }
 
+/** What each type of day turns into. A type used more than once in a week gets a different session each time. */
+const KINDS: Record<Exclude<DayType, 'off'>, DayKind[]> = {
+  lower: ['lower', 'lower2'], upper: ['upper', 'upper2'], arms: ['arms', 'arms2'], full: ['fullA', 'fullB'],
+  kettlebell: ['kbA', 'kbB', 'kbC'], bodyweight: ['bwA', 'bwB'], golf: ['golf', 'golf2'], cardio: ['easy', 'speed'],
+}
+interface Slot { kind: DayKind; weekday?: number; /** Which time round for this kind, from 1. */ round: number }
+
+function slots(inputs: Inputs, blockIndex: number): Slot[] {
+  if (!inputs.week) return weekShape(inputs, blockIndex).map((kind) => ({ kind, round: 1 }))
+  const used = new Map<DayType, number>()
+  return inputs.week.flatMap((type, weekday) => {
+    if (type === 'off') return []
+    const n = used.get(type) ?? 0
+    used.set(type, n + 1)
+    return [{ kind: KINDS[type][n % KINDS[type].length]!, weekday, round: Math.floor(n / KINDS[type].length) + 1 }]
+  })
+}
+
+/** The week to offer when someone with an older program plans a new one. */
+export function weekFrom(inputs: Inputs): DayType[] {
+  if (inputs.week) return inputs.week
+  const types = weekShape(inputs, 1).map((kind) => (Object.keys(KINDS) as (keyof typeof KINDS)[]).find((t) => kind.startsWith(t)) ?? 'cardio')
+  const on = [[], [], [1, 4], [1, 3, 5], [1, 2, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]][types.length] ?? []
+  return Array.from({ length: 7 }, (_, d) => types[on.indexOf(d)] ?? 'off')
+}
+
 /** Exercise choices per slot. Accessories change by block, main lifts stay so they can progress. */
 type Pick = [string, string, string]
 const same = (ex: string): Pick => [ex, ex, ex]
 interface Lifts { name: string; aim: string; main: Pick; second?: Pick; a: [Pick, Pick]; b: [Pick, Pick]; c?: [Pick, Pick]; bBonus: number; warm: string; mobility: string[] }
+
+const PULLS: Pick = ['band-pull-up', 'band-pull-up', 'pull-up']
 
 const LIFTS: Record<LiftDay, Lifts> = {
   arms: {
@@ -144,6 +206,26 @@ const LIFTS: Record<LiftDay, Lifts> = {
     name: 'Arms, shoulders and grip B', aim: 'Triceps strength, upper back, forearms and grip', main: same('close-bench'), warm: 'warm-floor',
     a: [same('hammer-curl'), same('cable-extension')], b: [same('face-pull'), same('gripper')],
     c: [['lateral-raise', 'lateral-raise', 'rear-raise'], same('reverse-curl')], bBonus: 12, mobility: ['open-book', 'lat-stretch'],
+  },
+  kbA: {
+    name: 'Kettlebell: get-ups and swings', aim: 'Full body, with Turkish get-ups and two-hand swings', main: same('kb-get-up'), second: same('kb-swing'), warm: 'warm-floor',
+    a: [same('kb-lunge'), same('kb-row')], b: [same('push-up'), same('kb-halo')], bBonus: 8, mobility: ['hip-9090', 'open-book'],
+  },
+  kbB: {
+    name: 'Kettlebell: clean, press and squat', aim: 'Full body, with the clean and press and squats', main: same('kb-clean-press'), second: ['kb-goblet', 'kb-front-squat', 'kb-front-squat'], warm: 'warm-floor',
+    a: [same('kb-swing-1'), same('kb-row')], b: [same('kb-halo'), same('dead-bug')], bBonus: 8, mobility: ['lat-stretch', 'adductor-rock'],
+  },
+  kbC: {
+    name: 'Kettlebell: snatches and pull-ups', aim: 'Full body, with cleans leading into snatches', main: ['kb-clean', 'kb-snatch', 'kb-snatch'], second: same('kb-clean-press-2'), warm: 'warm-floor',
+    a: [same('kb-goblet'), PULLS], b: [same('kb-windmill'), same('push-up')], bBonus: 8, mobility: ['open-book', 'hip-9090'],
+  },
+  bwA: {
+    name: 'Bodyweight A', aim: 'Full body: pull-ups, push-ups and split squats', main: PULLS, second: same('push-up'), warm: 'warm-floor',
+    a: [same('bw-split-squat'), same('pike-push-up')], b: [same('nordic-curl'), same('side-plank')], bBonus: 8, mobility: ['hip-9090', 'lat-stretch'],
+  },
+  bwB: {
+    name: 'Bodyweight B', aim: 'Full body: chin-ups, squats and presses', main: same('chin-up'), second: same('bw-squat'), warm: 'warm-floor',
+    a: [same('close-push-up'), same('hip-bridge')], b: [same('prone-row'), same('dead-bug')], bBonus: 8, mobility: ['adductor-rock', 'open-book'],
   },
   lower: {
     name: 'Lower body', aim: 'Hinge strength, legs and trunk', main: same('trap-deadlift'), warm: 'warm-bike',
@@ -180,6 +262,42 @@ const LIFTS: Record<LiftDay, Lifts> = {
     a: [['band-pull-up', 'band-pull-up', 'pull-up'], same('db-bench')],
     b: [same('chest-row'), same('face-pull')], bBonus: 6, mobility: ['lat-stretch', 'open-book'],
   },
+}
+
+/** Main lifts and accessories that a program type changes. Anything not listed is the same for every type. */
+const FOCUS: Partial<Record<ProgramType, Partial<Record<LiftDay, Partial<Lifts>>>>> = {
+  powerlifting: {
+    lower: { aim: 'Squat strength, hamstrings and trunk', main: same('back-squat'), a: [same('rdl'), ['pallof', 'cable-lift', 'pallof']], b: [same('nordic-curl'), same('side-plank')], bBonus: 6 },
+    lower2: { aim: 'Deadlift strength, legs and trunk', main: same('deadlift'), second: same('front-squat'), a: [['step-up', 'rfe-split-squat', 'split-squat'], same('dead-bug')], b: [same('ham-walkout'), same('gripper')] },
+    upper: { aim: 'Bench press strength and upper back', main: same('bench'), a: [same('cable-row'), same('hk-db-press')], b: [same('pulldown'), same('triceps')] },
+    upper2: { aim: 'Bench press volume, overhead press and pull-ups', main: same('bench'), second: same('ohp') },
+    fullA: { aim: 'Squat, bench press and row', main: same('back-squat'), second: same('bench') },
+    fullB: { aim: 'Deadlift, overhead press and pull', main: same('deadlift'), second: same('ohp'), a: [same('pulldown'), same('goblet-squat')] },
+  },
+  golf: {
+    lower: { aim: 'Hinge strength, balance and trunk rotation', a: [same('sl-rdl'), ['cable-lift', 'cable-chop', 'cable-lift']], b: [same('goblet-squat'), same('side-plank')], bBonus: 6 },
+    upper: { aim: 'Press, pull and trunk rotation', b: [same('pulldown'), ['cable-chop', 'cable-lift', 'cable-chop']] },
+    fullA: { aim: 'Hinge, one-arm press and row', second: same('cable-press'), a: [same('db-row'), ['step-up', 'rfe-split-squat', 'split-squat']], b: [['cable-lift', 'cable-chop', 'cable-lift'], same('gripper')], bBonus: 6 },
+    fullB: { aim: 'Squat, one-arm press and pull', second: same('hk-db-press'), a: [same('pulldown'), same('sl-rdl')], b: [['cable-chop', 'cable-lift', 'cable-chop'], same('side-plank')], bBonus: 6 },
+  },
+  kettlebell: {
+    lower: { aim: 'Squats, swings and hamstrings', main: ['kb-goblet', 'kb-front-squat', 'kb-front-squat'], second: same('kb-swing'), a: [same('kb-rdl'), same('side-plank')], b: [same('nordic-curl'), same('gripper')], bBonus: 6 },
+    lower2: { aim: 'Hinge, lunges and trunk', main: same('kb-deadlift'), second: same('kb-swing-1'), a: [same('kb-lunge'), same('dead-bug')], b: [same('ham-walkout'), same('side-plank')] },
+    upper: { aim: 'Press, pull and upper back', main: same('kb-press'), a: [same('kb-row'), same('push-up')], b: [PULLS, same('kb-halo')] },
+    upper2: { aim: 'Pull-ups, clean and press', main: same('kb-clean-press'), a: [PULLS, same('kb-floor-press')], b: [same('kb-row'), same('kb-halo')] },
+    fullA: { aim: 'Hinge, press and row', main: same('kb-deadlift'), second: same('kb-press'), a: [same('kb-row'), same('kb-lunge')], b: [same('kb-halo'), same('dead-bug')] },
+    fullB: { aim: 'Squat, clean and press, and pull', main: ['kb-goblet', 'kb-front-squat', 'kb-front-squat'], second: same('kb-clean-press'), a: [PULLS, same('kb-rdl')], b: [same('push-up'), same('side-plank')] },
+  },
+}
+
+/** Equipment for kettlebell and bodyweight work. Bars, dumbbells and machines stay out of it. */
+const SIMPLE = ['kettlebells', 'kbpair', 'pullup', 'bands', 'plyobox', 'nordic', 'medball', 'throwing', 'bike', 'treadmill', 'heavybag', 'gripper']
+const simple = (equipment: string[]) => equipment.filter((e) => SIMPLE.includes(e))
+
+/** Reps for lifts that suit one rep range whatever the block. */
+const OWN_REPS: Record<string, [lo: number, hi: number]> = {
+  'kb-get-up': [1, 3], 'kb-swing': [12, 15], 'kb-swing-1': [8, 12], 'kb-clean': [6, 8], 'kb-snatch': [5, 8], 'kb-clean-press': [4, 6],
+  'kb-clean-press-2': [4, 6], 'kb-halo': [5, 8], 'kb-windmill': [3, 5], 'nordic-curl': [3, 6], burpee: [5, 8],
 }
 
 const ORDER = ['warm', 'power', 'main', 'second', 'a', 'b', 'c', 'carry', 'cardio', 'mobility'] as const
@@ -281,6 +399,8 @@ function clean(items: Item[], equipment: string[]): Item[] {
     })
     .filter((i) => !seen.has(i.ex) && seen.add(i.ex))
   return kept.map((i) => {
+    const own = OWN_REPS[i.ex]
+    if (own) i = { ...i, lo: own[0], hi: own[1] }
     const partner = i.pair && kept.find((x) => x.pair === i.pair && x.id !== i.id)
     const clash = partner && getExercise(i.ex).needs.some((n) => STATIONS.includes(n) && getExercise(partner.ex).needs.includes(n))
     const { pair: _, ...alone } = i
@@ -294,8 +414,11 @@ function steadyOf(inputs: Inputs, equipment: string[]): string {
 }
 
 function liftDay(kind: LiftDay, id: string, p: Phase, b: number, inputs: Inputs, equipment: string[]): Day {
-  const { liftOnly } = inputs
-  const w = weigh(inputs.goals)
+  const { liftOnly, program } = inputs
+  const w = weights(inputs)
+  const bells = kind.startsWith('kb')
+  const body = kind.startsWith('bw')
+  if (bells || body || program === 'kettlebell') equipment = simple(equipment)
   // Short, regular sessions: fewer hard sets per lift, and room for more lifts.
   if (liftOnly) {
     const cap = b === 2 || w.strength >= 3 ? 4 : 3
@@ -304,14 +427,15 @@ function liftDay(kind: LiftDay, id: string, p: Phase, b: number, inputs: Inputs,
   const small: Phase = liftOnly ? { ...p, other: [2, p.other[1], p.other[2]] } : p
   const arms = kind === 'arms' || kind === 'arms2'
   // With lifting every day, the full body day pulls twice and leaves pressing to the other days.
-  const plan: Lifts = liftOnly && kind === 'full'
+  const plan: Lifts = program ? { ...LIFTS[kind], ...FOCUS[program]?.[kind] } : liftOnly && kind === 'full'
     ? { ...LIFTS.full, aim: 'Squat, pull-ups and rows', second: undefined, b: [same('chest-row'), same('sl-rdl')], bBonus: 8 }
     : LIFTS[kind]
   const upper = kind.startsWith('upper')
   const [sets, lo, hi] = p.main
   const core: Draft[] = [
     { ...warm(plan.warm), ...(liftOnly ? { lo: 300, hi: 300 } : {}) },
-    { part: 'main', ex: plan.main[b]!, sets, lo, hi, rir: p.rir, rest: arms ? 90 : liftOnly ? 120 : 150, why: 'Main lift of the day. It stays for the whole cycle so you can see it progress.' },
+    { part: 'main', ex: plan.main[b]!, sets, lo, hi, rir: p.rir, rest: arms || body ? 90 : liftOnly || bells ? 120 : 150,
+      why: new Set(plan.main).size === 1 ? 'Main lift of the day. It stays for the whole cycle so you can see it progress.' : 'Main lift of the day. It moves to a harder version later in the cycle.' },
     accessory(plan.a[0][b]!, p, 'a', 'A', arms ? 'Direct arm work, one muscle resting while the other works.' : 'Covers a movement the main lift misses.'),
     accessory(plan.a[1][b]!, p, 'a', 'A', 'Paired so one area rests while the other works.'),
   ]
@@ -320,9 +444,12 @@ function liftDay(kind: LiftDay, id: string, p: Phase, b: number, inputs: Inputs,
     const [s, l, h] = p.second
     core.push({ part: 'second', ex: plan.second[b]!, sets: s, lo: l, hi: h, rir: p.rir, rest: 90, why: 'Second main lift, so the whole body is trained today.' })
   }
+  if (bells || body) {
+    for (const i of core) if (getExercise(i.ex).kind === 'reps' && ['Push', 'Squat', 'Single leg', 'Overhead press', 'Triceps', 'Hinge'].includes(getExercise(i.ex).pattern)) Object.assign(i, { lo: 8, hi: 15 })
+  }
   const avoid = new Set(inputs.avoid)
   const extras: Extra[] = [
-    { score: arms ? 0 : 4 + w.rotation * 2 + w.strength + w.health * 0.5, items: [power(w, upper || kind === 'fullB' || (!!liftOnly && kind === 'full'), p, b)] },
+    { score: arms || bells ? 0 : 4 + w.rotation * 2 + w.strength + w.health * 0.5, items: [power(w, upper || kind === 'fullB' || (!!liftOnly && kind === 'full'), p, b)] },
     {
       score: plan.bBonus + w.muscle * 2 + w.strength,
       items: [accessory(plan.b[0][b]!, small, 'b', 'B', 'Extra weekly work for muscle and balance.'), accessory(plan.b[1][b]!, small, 'b', 'B', 'Small work that fits in the rest time.')],
@@ -338,7 +465,14 @@ function liftDay(kind: LiftDay, id: string, p: Phase, b: number, inputs: Inputs,
       accessory(plan.c[0][b]!, small, 'c', 'C', 'Builds the shoulders and upper back.'), accessory(plan.c[1][b]!, small, 'c', 'C', 'Forearm work that carries over to grip.'),
     ] })
   }
-  if (!upper && !liftOnly) extras.push({ score: 1 + w.health * 0.5 + w.strength, items: [
+  // Programs made since kettlebells were added use them, and the Nordic trainer, on leg days too.
+  if (program && /^(lower|full)/.test(kind) && equipment.includes('kettlebells')) extras.push({ score: program === 'powerlifting' ? 3 : 7 + w.weight, items: [
+    accessory('kb-swing', small, 'c', undefined, 'Hip power and conditioning in little time.'),
+  ] })
+  if (program && /^(lower|full)/.test(kind) && equipment.includes('nordic')) extras.push({ score: 7 + w.rotation * 0.5, items: [
+    accessory('nordic-curl', small, 'c', undefined, 'Strong hamstrings protect against strains when you swing, jump or run.'),
+  ] })
+  if (!upper && !liftOnly && !bells && !body) extras.push({ score: 1 + w.health * 0.5 + w.strength, items: [
     avoid.has('Carry')
       ? { part: 'carry', ex: 'thick-hold', sets: 3, lo: 20, hi: 30, rest: 60, why: 'Grip and posture, standing in one place.' }
       : { part: 'carry', ex: 'trap-carry', sets: 3, lo: 30, hi: 40, rest: 75, why: 'Grip, trunk and posture in one exercise.' },
@@ -346,8 +480,31 @@ function liftDay(kind: LiftDay, id: string, p: Phase, b: number, inputs: Inputs,
   return assemble(id, plan.name, 'Lift', plan.aim, core, extras.filter((e) => e.score > 0 && e.items.every((i) => !avoid.has(getExercise(i.ex).pattern))), inputs, equipment)
 }
 
+/** Rotation speed, one pair for balance and trunk, then flexibility. */
+function golfDay(kind: 'golf' | 'golf2', id: string, p: Phase, b: number, inputs: Inputs, equipment: string[]): Day {
+  const w = { ...weights(inputs), rotation: 4 }
+  const second = kind === 'golf2'
+  const gym = inputs.program === 'kettlebell' ? simple(equipment) : equipment
+  const drills = (second ? ['hip-9090', 'lat-stretch', 'open-book', 'couch-stretch', 'deep-squat', 'hamstring'] : ['open-book', 'adductor-rock', 'hamstring', 'hip-9090', 'lat-stretch', 'couch-stretch'])
+    .map((ex) => mobility(ex, 60, 'Range in the hips and upper back gives you more turn.'))
+  const core: Draft[] = [
+    warm('warm-floor'),
+    power(w, true, p, b),
+    accessory(second ? 'split-squat' : 'sl-rdl', { ...p, other: [3, 8, 10] }, 'a', 'A', 'Balance and strength on one leg, for a stable base.'),
+    accessory(second ? 'cable-chop' : 'cable-lift', { ...p, other: [3, 8, 10] }, 'a', 'A', 'Controls the trunk as it turns.'),
+    ...drills.slice(0, 2),
+  ]
+  const extras: Extra[] = [
+    { score: 9, items: [{ part: 'power', ex: second ? 'slam' : 'chest-throw', sets: 3, lo: 5, hi: 5, rest: 60, fixed: true, why: 'Full-body speed with little soreness.' }] },
+    ...drills.slice(2).map((d, i) => ({ score: 8 - i, items: [d] })),
+    { score: 2, items: [{ part: 'cardio' as const, ex: steadyOf(inputs, equipment), sets: 1, lo: 480, hi: 480, rest: 0, fixed: true, why: 'Adds to your weekly cardio.' }] },
+  ]
+  return assemble(id, second ? 'Golf and flexibility 2' : 'Golf and flexibility', 'Lift', 'Fast rotation, balance, and hip and upper back range', core,
+    extras.filter((e) => !(inputs.liftOnly && e.items[0]!.part === 'cardio')), inputs, gym)
+}
+
 function conditionDay(kind: 'easy' | 'speed' | 'mixed', id: string, p: Phase, b: number, inputs: Inputs, equipment: string[]): Day {
-  const w = weigh(inputs.goals)
+  const w = weights(inputs)
   const steady = (minutes: number): Draft => ({
     part: 'cardio', ex: steadyOf(inputs, equipment), sets: 1, lo: (minutes - 5) * 60, hi: minutes * 60, rest: 0, fixed: true,
     why: 'Easy cardio builds the aerobic base behind health and recovery.',
@@ -370,6 +527,15 @@ function conditionDay(kind: 'easy' | 'speed' | 'mixed', id: string, p: Phase, b:
     [warm('warm-floor'), ...fast, intervals, drills[0]!], extras, inputs, equipment)
 }
 
+const dayOf = (kind: DayKind, id: string, p: Phase, b: number, inputs: Inputs, equipment: string[]): Day =>
+  kind === 'easy' || kind === 'speed' || kind === 'mixed' ? conditionDay(kind, id, p, b, inputs, equipment)
+    : kind === 'golf' || kind === 'golf2' ? golfDay(kind, id, p, b, inputs, equipment)
+    : liftDay(kind, id, p, b, inputs, equipment)
+
+/** The sessions a type of day can turn into, in full, for the given block of a cycle. */
+export const sessionsOf = (type: Exclude<DayType, 'off'>, id: string, block: number, inputs: Inputs, equipment: string[]): Day[] =>
+  KINDS[type].map((kind) => dayOf(kind, `${id}-${kind}`, phases(inputs)[block]!, block, inputs, equipment))
+
 export function generateBlocks(cycleId: string, inputs: Inputs, equipment: string[]): Block[] {
   const plan = phases(inputs)
   const ramp = cardioRamp(plan.map((p) => p.weeks), inputs)
@@ -378,11 +544,10 @@ export function generateBlocks(cycleId: string, inputs: Inputs, equipment: strin
     name: p.name,
     aim: p.aim,
     weeks: p.weeks.map((w, i) => ({ ...w, cardio: ramp[b]![i]! })),
-    days: weekShape(inputs, b).map((kind, d) => {
-      const id = `${cycleId.slice(0, 8)}-b${b + 1}d${d + 1}`
-      return kind === 'easy' || kind === 'speed' || kind === 'mixed'
-        ? conditionDay(kind, id, p, b, inputs, equipment)
-        : liftDay(kind, id, p, b, inputs, equipment)
+    days: slots(inputs, b).map(({ kind, weekday, round }, d) => {
+      const day = dayOf(kind, `${cycleId.slice(0, 8)}-b${b + 1}d${d + 1}`, p, b, inputs, equipment)
+      // Names tell the days of a week apart, so a session used twice is numbered.
+      return { ...day, ...(round > 1 ? { name: `${day.name}, round ${round}` } : {}), ...(weekday === undefined ? {} : { weekday }) }
     }),
   }))
 }

@@ -8,8 +8,13 @@ A self-hosted app for planning and logging strength, conditioning and mobility w
 
 - Share one server with the people you live with. Each person has their own password, program, history and check-ins. The equipment list is shared.
 - Tick the equipment you own. Anything you don't have is replaced with an exercise you can do.
-- Rank your goals, then pick training days and session length. The app drafts a 12-week cycle in three blocks for you to check and edit.
-- Keep cardio and stretching outside your sessions if you like. Every training day is then a lifting day, and up to two can be for arms, shoulders and grip.
+- Pick a program type: general fitness, powerlifting, golf and flexibility, or bodyweight and kettlebell. Its lifts come first.
+- Set your week. Each day gets a type of workout, such as lower body, arms and shoulders, kettlebell, golf, cardio or off.
+- Rank your goals and choose a session length. The app drafts a 12-week cycle in three blocks for you to check and edit.
+- Start a quick session from the top of the Today screen: choose 15, 20, 30 or 45 minutes and a type of workout. Your planned session stays where it is.
+- See what each warm-up holds, such as band pull-aparts for 15 reps, chosen to suit the session and your gym.
+- List your kettlebells in pounds or kilograms, and the ones you own two of.
+- Keep cardio and stretching outside your sessions if you like.
 - Set a weekly cardio goal of 2.5 to 6 hours. It builds up over the cycle, and walks or rides outside sessions are logged on the Today screen.
 - No room to throw a ball? Leave that box unticked and throws become fast cable or band rotations. Carries and jumps can be left out too.
 - Enter your lifting maxes, or a recent hard set, when you start a program. The app works out a weight for each set from them, and estimates related lifts.
@@ -67,13 +72,14 @@ Pick one address and stay with it. Entries waiting on the phone belong to the ad
 Programs come from fixed rules, not an AI model, so the same answers always give the same program.
 
 - **Goals** are ranked. Higher goals get first claim on the time left after the main lifts.
+- **Training days** follow the calendar. A missed session can be made up within seven days of the week's first one, then it is dropped.
 - **Weeks** run in blocks of four. The fourth week is lighter.
 - **First weights** come from your maxes, using the planned reps plus the reps to leave in reserve. Maxes from before time off start 15% lighter.
 - **Main lifts** stay for the whole cycle. Accessory exercises change between blocks.
 - **Weight goes up** when every set reaches the top of the rep range at the planned effort. It drops about 7% after two sessions in a row that were harder than planned.
 - **Dumbbell gaps** are respected. If the next pair is too big a jump, the app asks for more reps instead.
 
-The rules are in `shared/generate.ts`, `shared/maxes.ts`, `shared/progress.ts`, `shared/shorten.ts`, `shared/volume.ts` and `shared/review.ts`.
+The rules are in `shared/generate.ts`, `shared/quick.ts`, `shared/warmup.ts`, `shared/maxes.ts`, `shared/progress.ts`, `shared/shorten.ts`, `shared/volume.ts` and `shared/review.ts`.
 
 ## Backups
 

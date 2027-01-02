@@ -13,6 +13,10 @@ export const EQUIPMENT: { id: string; name: string }[] = [
   { id: 'log', name: 'Strongman log' },
   { id: 'ezbar', name: 'EZ curl bar' },
   { id: 'dumbbells', name: 'Dumbbells' },
+  { id: 'kettlebells', name: 'Kettlebells' },
+  // Follows from the weights owned two of, so My gym does not ask for it separately.
+  { id: 'kbpair', name: 'Two kettlebells of the same weight' },
+  { id: 'nordic', name: 'Nordic hamstring trainer' },
   { id: 'bands', name: 'Bands' },
   { id: 'plyobox', name: 'Plyo boxes' },
   { id: 'medball', name: 'Medicine balls' },
@@ -30,6 +34,8 @@ export const DEFAULT_SETTINGS: Settings = {
   unit: 'lb',
   smallestPlate: 2.5,
   dumbbells: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50],
+  kettlebells: [],
+  kettlebellPairs: [],
   stackStep: 5,
   equipment: [],
 }
@@ -41,6 +47,9 @@ const ex = (
 
 const bar: Extra = { loadOn: 'bar' }
 const db: Extra = { loadOn: 'dumbbell' }
+const kb: Extra = { loadOn: 'kettlebell' }
+/** Two matching bells, one in each hand. */
+const kb2: Extra = { loadOn: 'kettlebell', double: true }
 const stack: Extra = { loadOn: 'stack' }
 const side: Extra = { perSide: true }
 
@@ -52,13 +61,20 @@ export const EXERCISES: Exercise[] = [
   ex('db-rdl', 'Dumbbell Romanian deadlift', 'Hinge', 'load', ['dumbbells'], db),
   ex('hip-thrust', 'Barbell hip thrust', 'Hinge', 'load', ['barbell', 'bench'], bar),
   ex('pull-through', 'Cable pull-through', 'Hinge', 'load', ['cable'], stack),
+  ex('kb-deadlift', 'Kettlebell deadlift', 'Hinge', 'load', ['kettlebells'], kb),
+  ex('kb-rdl', 'Single-leg kettlebell deadlift', 'Hinge', 'load', ['kettlebells'], { ...kb, ...side }),
   ex('hip-bridge', 'Single-leg hip bridge', 'Hinge', 'reps', [], side),
+  // Hamstrings
+  ex('nordic-curl', 'Nordic hamstring curl', 'Hamstrings', 'reps', ['nordic'], { repSeconds: 6, cue: 'Lower for 3 to 5 seconds. Push off the floor to come back up.' }),
+  ex('ham-walkout', 'Hamstring bridge walkout', 'Hamstrings', 'reps', [], { cue: 'Hips stay high while the feet walk out and back.' }),
   // Squat
   ex('back-squat', 'Back squat', 'Squat', 'load', ['barbell', 'rack'], { ...bar, cue: 'Own the bottom position before adding weight.' }),
   ex('front-squat', 'Front squat', 'Squat', 'load', ['barbell', 'rack'], bar),
   ex('box-squat', 'Box squat', 'Squat', 'load', ['barbell', 'rack', 'plyobox'], bar),
   ex('goblet-squat', 'Goblet squat', 'Squat', 'load', ['dumbbells'], db),
   ex('trap-squat', 'Trap bar squat, high handles', 'Squat', 'load', ['trapbar'], bar),
+  ex('kb-front-squat', 'Double kettlebell front squat', 'Squat', 'load', ['kettlebells', 'kbpair'], { ...kb2, cue: 'Elbows down, bells resting on the forearms.' }),
+  ex('kb-goblet', 'Kettlebell goblet squat', 'Squat', 'load', ['kettlebells'], { ...kb, cue: 'Elbows inside the knees at the bottom.' }),
   ex('bw-squat', 'Slow bodyweight squat', 'Squat', 'reps', []),
   // Single leg
   ex('step-up', 'Dumbbell step-up', 'Single leg', 'load', ['dumbbells', 'plyobox'], { ...db, ...side, cue: 'Drive through the top foot, no push from the floor.' }),
@@ -66,18 +82,21 @@ export const EXERCISES: Exercise[] = [
   ex('rfe-split-squat', 'Rear-foot-elevated split squat', 'Single leg', 'load', ['dumbbells', 'bench'], { ...db, ...side }),
   ex('reverse-lunge', 'Dumbbell reverse lunge', 'Single leg', 'load', ['dumbbells'], { ...db, ...side }),
   ex('sl-rdl', 'Single-leg dumbbell deadlift', 'Single leg', 'load', ['dumbbells'], { ...db, ...side }),
+  ex('kb-lunge', 'Kettlebell reverse lunge, racked', 'Single leg', 'load', ['kettlebells'], { ...kb, ...side }),
   ex('bw-split-squat', 'Bodyweight split squat', 'Single leg', 'reps', [], side),
   // Horizontal push
   ex('swiss-bench', 'Swiss bar bench press', 'Push', 'load', ['swissbar', 'rack', 'bench'], { ...bar, cue: 'Shoulder blades pinned, neutral grip.' }),
   ex('bench', 'Bench press', 'Push', 'load', ['barbell', 'rack', 'bench'], bar),
   ex('db-bench', 'Dumbbell bench press', 'Push', 'load', ['dumbbells', 'bench'], db),
   ex('cable-press', 'One-arm cable press', 'Push', 'load', ['cable'], { ...stack, ...side }),
+  ex('kb-floor-press', 'Kettlebell floor press', 'Push', 'load', ['kettlebells'], { ...kb, ...side }),
   ex('push-up', 'Push-up', 'Push', 'reps', []),
   // Overhead
   ex('log-press', 'Log press', 'Overhead press', 'load', ['log', 'rack'], { loadOn: 'bar', cue: 'Light. Press from the rack, ribs down.' }),
   ex('hk-db-press', 'Half-kneeling dumbbell press', 'Overhead press', 'load', ['dumbbells'], { ...db, ...side, cue: 'Squeeze the glute of the down knee.' }),
   ex('swiss-ohp', 'Swiss bar overhead press', 'Overhead press', 'load', ['swissbar', 'rack'], bar),
   ex('ohp', 'Overhead press', 'Overhead press', 'load', ['barbell', 'rack'], bar),
+  ex('kb-press', 'Kettlebell press', 'Overhead press', 'load', ['kettlebells'], { ...kb, ...side, cue: 'Squeeze the glutes, ribs down.' }),
   ex('pike-push-up', 'Pike push-up', 'Overhead press', 'reps', []),
   // Vertical pull
   ex('pulldown', 'Lat pulldown', 'Vertical pull', 'load', ['pulldown'], stack),
@@ -91,6 +110,7 @@ export const EXERCISES: Exercise[] = [
   ex('db-row', 'One-arm dumbbell row', 'Row', 'load', ['dumbbells', 'bench'], { ...db, ...side }),
   ex('bb-row', 'Barbell row', 'Row', 'load', ['barbell'], bar),
   ex('chest-row', 'Chest-supported dumbbell row', 'Row', 'load', ['dumbbells', 'bench'], db),
+  ex('kb-row', 'One-arm kettlebell row', 'Row', 'load', ['kettlebells'], { ...kb, ...side }),
   ex('band-row', 'Band row', 'Row', 'reps', ['bands']),
   ex('prone-row', 'Face-down floor row', 'Row', 'reps', []),
   // Trunk
@@ -98,6 +118,7 @@ export const EXERCISES: Exercise[] = [
   ex('band-pallof', 'Band Pallof press', 'Trunk', 'reps', ['bands'], side),
   ex('cable-lift', 'Half-kneeling cable lift', 'Trunk', 'load', ['cable'], { ...stack, ...side }),
   ex('cable-chop', 'Half-kneeling cable chop', 'Trunk', 'load', ['cable'], { ...stack, ...side }),
+  ex('kb-windmill', 'Kettlebell windmill', 'Trunk', 'load', ['kettlebells'], { ...kb, ...side, cue: 'Light bell. Eyes on it the whole way.' }),
   ex('dead-bug', 'Dead bug', 'Trunk', 'reps', [], side),
   ex('side-plank', 'Side plank', 'Trunk', 'time', [], side),
   // Arms and grip
@@ -117,6 +138,7 @@ export const EXERCISES: Exercise[] = [
   ex('face-pull', 'Cable face pull', 'Shoulders', 'load', ['cable'], stack),
   ex('rear-raise', 'Bent-over rear raise', 'Shoulders', 'load', ['dumbbells'], db),
   ex('band-apart', 'Band pull-apart', 'Shoulders', 'reps', ['bands']),
+  ex('kb-halo', 'Kettlebell halo', 'Shoulders', 'load', ['kettlebells'], { ...kb, cue: 'Slow circles around the head, switching direction each rep.' }),
   ex('floor-y', 'Face-down Y raise', 'Shoulders', 'reps', []),
   ex('trap-shrug', 'Trap bar shrug', 'Traps', 'load', ['trapbar'], { ...bar, cue: 'Pause one second at the top.' }),
   ex('bb-shrug', 'Barbell shrug', 'Traps', 'load', ['barbell'], bar),
@@ -135,6 +157,15 @@ export const EXERCISES: Exercise[] = [
   ex('db-carry', 'Dumbbell carry', 'Carry', 'carry', ['dumbbells'], db),
   ex('suitcase-carry', 'One-arm dumbbell carry', 'Carry', 'carry', ['dumbbells'], { ...db, ...side }),
   ex('bag-carry', 'Loaded backpack carry', 'Carry', 'carry', [], { loadOn: 'other' }),
+  // Kettlebell. Anything here can stand in for anything else here.
+  ex('kb-swing', 'Kettlebell swing', 'Kettlebell', 'load', ['kettlebells'], { ...kb, cue: 'Hinge, do not squat. Snap the hips and let the bell float.' }),
+  ex('kb-swing-1', 'One-arm kettlebell swing', 'Kettlebell', 'load', ['kettlebells'], { ...kb, ...side, cue: 'Keep the shoulders square.' }),
+  ex('kb-clean', 'Kettlebell clean', 'Kettlebell', 'load', ['kettlebells'], { ...kb, ...side, cue: 'Keep it close. It lands softly on the forearm.' }),
+  ex('kb-snatch', 'Kettlebell snatch', 'Kettlebell', 'load', ['kettlebells'], { ...kb, ...side, cue: 'Punch through at the top so the bell does not slap the wrist.' }),
+  ex('kb-clean-press', 'Kettlebell clean and press', 'Kettlebell', 'load', ['kettlebells'], { ...kb, ...side, cue: 'One clean for each press.' }),
+  ex('kb-clean-press-2', 'Double kettlebell clean and press', 'Kettlebell', 'load', ['kettlebells', 'kbpair'], { ...kb2, cue: 'One clean for each press.' }),
+  ex('kb-get-up', 'Turkish get-up', 'Kettlebell', 'load', ['kettlebells'], { ...kb, ...side, repSeconds: 25, cue: 'Slow. Pause at every position with the arm straight.' }),
+  ex('burpee', 'Burpee', 'Kettlebell', 'reps', []),
   // Power
   ex('box-jump', 'Box jump, step down', 'Power', 'reps', ['plyobox'], { cue: 'Low box. Land softly and step down.' }),
   ex('squat-jump', 'Squat jump', 'Power', 'reps', []),
@@ -155,8 +186,8 @@ export const EXERCISES: Exercise[] = [
   ex('bag-interval', 'Heavy bag round', 'Intervals', 'time', ['heavybag']),
   ex('fast-step', 'Fast high knees', 'Intervals', 'time', []),
   // Warm-up
-  ex('warm-bike', 'Easy bike, then hip and back openers', 'Warm-up', 'time', ['bike']),
-  ex('warm-floor', 'Floor warm-up: hips, upper back, shoulders', 'Warm-up', 'time', []),
+  ex('warm-bike', 'Easy bike, then floor warm-up', 'Warm-up', 'time', ['bike']),
+  ex('warm-floor', 'Floor warm-up', 'Warm-up', 'time', []),
   // Mobility
   ex('hip-9090', '90/90 hip switches', 'Mobility', 'time', []),
   ex('couch-stretch', 'Couch stretch', 'Mobility', 'time', [], side),

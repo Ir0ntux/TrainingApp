@@ -9,8 +9,12 @@ export interface Exercise {
   /** Every listed piece of equipment must be available. */
   needs: string[]
   /** What the weight is loaded on, which decides the weight steps. */
-  loadOn?: 'bar' | 'dumbbell' | 'stack' | 'other'
+  loadOn?: 'bar' | 'dumbbell' | 'kettlebell' | 'stack' | 'other'
+  /** Needs two matching kettlebells. The weight logged is for one of them. */
+  double?: boolean
   perSide?: boolean
+  /** Time one rep takes, when it is far from the usual 4 seconds. */
+  repSeconds?: number
   cue?: string
 }
 
@@ -44,6 +48,8 @@ export interface Day {
   type: 'Lift' | 'Condition'
   aim: string
   items: Item[]
+  /** Day of the week it is planned for, 0 for Sunday. Absent when the person trains on any day. */
+  weekday?: number
 }
 
 export interface Block {
@@ -58,10 +64,20 @@ export interface Block {
 
 export type Goal = 'health' | 'weight' | 'rotation' | 'mobility' | 'strength' | 'muscle'
 
+/** Which lifts the program is built around. */
+export type ProgramType = 'general' | 'powerlifting' | 'golf' | 'kettlebell'
+
+/** What a day of the week is for. */
+export type DayType = 'lower' | 'upper' | 'arms' | 'full' | 'kettlebell' | 'bodyweight' | 'golf' | 'cardio' | 'off'
+
 export interface Inputs {
+  /** Absent in cycles made before program types existed, which means general. */
+  program?: ProgramType
+  /** Seven entries, Sunday first. When present it decides the training days. */
+  week?: DayType[]
   /** Most important first. */
   goals: Goal[]
-  /** Training days per week, 2 to 6. */
+  /** Training days per week, 2 to 7. */
   days: number
   /** Longest normal session. */
   minutes: number
@@ -175,6 +191,9 @@ export interface Settings {
   smallestPlate: number
   /** Every dumbbell weight owned. */
   dumbbells: number[]
+  /** Every kettlebell weight owned, and the ones owned as a pair. */
+  kettlebells: number[]
+  kettlebellPairs: number[]
   /** Smallest step on the cable and pulldown stacks. */
   stackStep: number
   /** Equipment ids currently in the gym. */

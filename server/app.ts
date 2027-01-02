@@ -106,7 +106,9 @@ export function createApp(store: Store, dist: string) {
       return json(res, 200, { ok: true })
     }
     if (route === 'PUT /api/settings') {
-      const settings = parseSettings(await readJson(req))
+      const sent = await readJson(req)
+      // A phone still running an older version of the app leaves out newer settings. Keep what is stored for those.
+      const settings = parseSettings(sent && typeof sent === 'object' ? { ...store.getSettings(), ...sent } : sent)
       if (settings.unit !== store.getSettings().unit && store.unitLocked()) {
         return json(res, 409, { error: 'Weights have already been logged in the other unit, so it cannot change.' })
       }

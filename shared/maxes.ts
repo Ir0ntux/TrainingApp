@@ -16,6 +16,10 @@ const SHARES: Record<string, [root: string, share: number]> = {
   'swiss-bench': ['bench', 0.95], 'close-bench': ['bench', 0.9], 'db-bench': ['bench', 0.38],
   'bb-row': ['bench', 0.8], 'db-row': ['bench', 0.36], 'chest-row': ['bench', 0.28],
   'ez-curl': ['bench', 0.35], 'reverse-curl': ['bench', 0.22], 'db-curl': ['bench', 0.15], 'hammer-curl': ['bench', 0.17],
+  'kb-goblet': ['back-squat', 0.3], 'kb-front-squat': ['back-squat', 0.25], 'kb-lunge': ['back-squat', 0.17],
+  'kb-deadlift': ['deadlift', 0.35], 'kb-rdl': ['deadlift', 0.14], 'kb-swing': ['deadlift', 0.2], 'kb-swing-1': ['deadlift', 0.16], 'kb-clean': ['deadlift', 0.14], 'kb-snatch': ['deadlift', 0.14],
+  'kb-row': ['bench', 0.36], 'kb-floor-press': ['bench', 0.36],
+  'kb-press': ['ohp', 0.36], 'kb-clean-press': ['ohp', 0.34], 'kb-clean-press-2': ['ohp', 0.32], 'kb-get-up': ['ohp', 0.3], 'kb-halo': ['ohp', 0.2], 'kb-windmill': ['ohp', 0.22],
   'log-press': ['ohp', 0.85], 'swiss-ohp': ['ohp', 0.95], 'hk-db-press': ['ohp', 0.33],
 }
 const rootOf = (ex: string) => SHARES[ex]?.[0] ?? ex

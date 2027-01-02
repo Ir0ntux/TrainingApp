@@ -1,4 +1,4 @@
-import type { Block, CheckIn, Cycle, Day, Goal, Item, Max, Plan, SetLog, Settings, Workout } from '../shared/types.ts'
+import type { Block, CheckIn, Cycle, Day, DayType, Goal, Item, Max, Plan, ProgramType, SetLog, Settings, Workout } from '../shared/types.ts'
 import { EQUIPMENT } from '../shared/exercises.ts'
 
 export class BadInput extends Error {}
@@ -70,12 +70,18 @@ function parseBlock(v: unknown): Block {
     }),
     days: list(r.days, 'days', 7).map((d) => {
       const o = obj(d, 'day')
-      return { id: id(o.id, 'day id'), name: str(o.name, 'day name'), type: dayType(o.type), aim: str(o.aim, 'day aim', 500), items: parseItems(o.items) }
+      return tidy<Day>({
+        id: id(o.id, 'day id'), name: str(o.name, 'day name'), type: dayType(o.type), aim: str(o.aim, 'day aim', 500), items: parseItems(o.items),
+        weekday: maybe(o.weekday, (x) => int(x, 'weekday', 0, 6)),
+      })
     }),
   })
 }
 
 const GOALS: Goal[] = ['health', 'weight', 'rotation', 'mobility', 'strength', 'muscle']
+const PROGRAMS: ProgramType[] = ['general', 'powerlifting', 'golf', 'kettlebell']
+const DAY_TYPES: DayType[] = ['lower', 'upper', 'arms', 'full', 'kettlebell', 'bodyweight', 'golf', 'cardio', 'off']
+const oneOf = <T extends string>(v: unknown, all: T[], what: string): T => (all.includes(v as T) ? (v as T) : fail(what))
 
 function parseMaxes(v: unknown): Record<string, Max> {
   const entries = list(Object.entries(obj(v, 'maxes')), 'maxes', 100) as [string, unknown][]
@@ -95,10 +101,15 @@ export function parseCycle(v: unknown): Cycle {
     id: id(r.id, 'id'), createdAt: time(r.createdAt, 'creation time'),
     inputs: tidy<Cycle['inputs']>({
       goals: list(i.goals, 'goals', GOALS.length).map((g) => (GOALS.includes(g as Goal) ? (g as Goal) : fail('goal'))),
-      days: int(i.days, 'days per week', 2, 6), minutes: int(i.minutes, 'session length', 30, 120),
+      days: int(i.days, 'days per week', 2, 7), minutes: int(i.minutes, 'session length', 30, 120),
       returning: bool(i.returning, 'training history'),
       cardio: maybe(i.cardio, (x) => id(x, 'cardio choice')), cardioGoal: maybe(i.cardioGoal, (x) => int(x, 'cardio goal', 0, 3000)),
       liftOnly: maybe(i.liftOnly, (x) => bool(x, 'lifting days')), armDays: maybe(i.armDays, (x) => int(x, 'arm days', 0, 2)),
+      program: maybe(i.program, (x) => oneOf(x, PROGRAMS, 'program type')),
+      week: maybe(i.week, (x) => {
+        const week = list(x, 'training week', 7).map((d) => oneOf(d, DAY_TYPES, 'day of the week'))
+        return week.length === 7 ? week : fail('training week')
+      }),
       avoid: maybe(i.avoid, (x) => list(x, 'patterns to avoid', 30).map((a) => id(a, 'pattern to avoid'))),
     }),
     blocks: list(r.blocks, 'blocks', 12).map(parseBlock),
@@ -163,12 +174,14 @@ export function parseSync(v: unknown): { workouts: Workout[]; sets: SetLog[]; cy
 export function parseSettings(v: unknown): Settings {
   const r = obj(v, 'settings')
   const known = new Set(EQUIPMENT.map((e) => e.id))
-  const dumbbells = list(r.dumbbells, 'dumbbells', 60).map((d) => num(d, 'dumbbell weight', 0.5, 300))
+  const weights = (x: unknown, what: string) => [...new Set(list(x, what, 60).map((d) => num(d, `${what} weight`, 0.5, 300)))].sort((a, b) => a - b)
   return {
     ready: bool(r.ready, 'ready'),
     unit: r.unit === 'lb' || r.unit === 'kg' ? r.unit : fail('unit'),
     smallestPlate: num(r.smallestPlate, 'smallest plate', 0.25, 45),
-    dumbbells: [...new Set(dumbbells)].sort((a, b) => a - b),
+    dumbbells: weights(r.dumbbells, 'dumbbell'),
+    kettlebells: weights(r.kettlebells ?? [], 'kettlebell'),
+    kettlebellPairs: weights(r.kettlebellPairs ?? [], 'kettlebell pair'),
     stackStep: num(r.stackStep, 'stack step', 0.5, 50),
     equipment: list(r.equipment, 'equipment', 100).map((e) => str(e, 'equipment')).filter((e) => known.has(e)),
   }
