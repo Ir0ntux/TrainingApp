@@ -155,29 +155,72 @@ function stretchOf(w: Workout, day: Day, start: string): number {
   return Math.max(0, Math.floor(meant / 7))
 }
 
-/**
- * The next session of a program with a start date. Each program week runs for seven days counted
- * from that date. A missed week is not skipped: the program picks up where it was left.
- */
-function nextFromStart(blocks: Block[], mine: Workout[], today: string, start: string): { block: string; week: number; day: string } | null {
-  const weeks = blocks.flatMap((b) => b.weeks.map((_, i) => ({ block: b, week: i + 1 })))
-  const logged = (at: number) => mine.filter((w) => w.block === weeks[at]!.block.id && w.week === weeks[at]!.week)
-  const since = Math.max(0, daysBetween(start, today))
-  let at = Math.max(0, weeks.findLastIndex((_, i) => logged(i).length > 0))
-  const stretches = logged(at).flatMap((w) => {
-    const day = weeks[at]!.block.days.find((d) => d.id === w.day)
+const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * DAY_MS).toISOString().slice(0, 10)
+const offsetOf = (d: Day, start: string) => (d.weekday! - weekdayOf(start) + 7) % 7
+const weeksOf = (blocks: Block[]) => blocks.flatMap((b) => b.weeks.map((_, i) => ({ block: b, week: i + 1 })))
+
+/** Stretch the logged sessions of a program week were meant for. Undefined when there are none. */
+function trainedIn(mine: Workout[], { block, week }: { block: Block; week: number }, start: string): number | undefined {
+  const all = mine.filter((w) => w.block === block.id && w.week === week).flatMap((w) => {
+    const day = block.days.find((d) => d.id === w.day)
     return day ? [stretchOf(w, day, start)] : []
   })
-  if (stretches.length && Math.floor(since / 7) > Math.min(...stretches)) at++
-  const offset = (d: Day) => (d.weekday! - weekdayOf(start) + 7) % 7
-  for (; at < weeks.length; at++) {
-    const { block, week } = weeks[at]!
-    const had = new Set(logged(at).map((w) => w.day))
-    const open = inOrder(block.days, start).filter((d) => !had.has(d.id))
-    const day = open.find((d) => offset(d) >= since % 7) ?? open[0]
-    if (day) return { block: block.id, week, day: day.id }
+  return all.length ? Math.min(...all) : undefined
+}
+
+/**
+ * Where a program with a start date has got to: the program week to train, and the stretch of seven
+ * days it falls in. A missed week is not skipped: the program picks up where it was left.
+ */
+function position(blocks: Block[], mine: Workout[], today: string, start: string): { at: number; stretch: number } {
+  const weeks = weeksOf(blocks)
+  const now = Math.floor(Math.max(0, daysBetween(start, today)) / 7)
+  let at = weeks.findLastIndex((w) => trainedIn(mine, w, start) !== undefined)
+  if (at < 0) return { at: 0, stretch: now }
+  let stretch = trainedIn(mine, weeks[at]!, start)!
+  if (now > stretch) { at++; stretch = now }
+  const finished = ({ block, week }: (typeof weeks)[number]) => block.days.every((d) => mine.some((w) => w.block === block.id && w.week === week && w.day === d.id))
+  while (at < weeks.length && finished(weeks[at]!)) { at++; stretch++ }
+  return { at, stretch }
+}
+
+/** The next session of a program with a start date: today's own, then the next one due, then anything missed. */
+function nextFromStart(blocks: Block[], mine: Workout[], today: string, start: string): { block: string; week: number; day: string } | null {
+  const { at, stretch } = position(blocks, mine, today, start)
+  const here = weeksOf(blocks)[at]
+  if (!here) return null
+  const into = Math.max(0, daysBetween(addDays(start, stretch * 7), today))
+  const open = inOrder(here.block.days, start).filter((d) => !mine.some((w) => w.block === here.block.id && w.week === here.week && w.day === d.id))
+  const day = open.find((d) => offsetOf(d, start) >= into) ?? open[0]!
+  return { block: here.block.id, week: here.week, day: day.id }
+}
+
+const plannedIn = (blocks: Block[], workouts: Workout[]) => workouts.filter((w) => !w.deleted && isPlanned(w) && blocks.some((b) => b.id === w.block))
+
+/**
+ * Calendar dates of a program with a start date. Later weeks follow on from where the program has
+ * got to, so the dates move if a week is missed. Null for a week that passed with nothing logged.
+ */
+export function calendar(blocks: Block[], workouts: Workout[], today: string, start: string) {
+  const mine = plannedIn(blocks, workouts)
+  const weeks = weeksOf(blocks)
+  const { at, stretch } = position(blocks, mine, today, start)
+  /** First date of a program week. */
+  const weekStart = (block: string, week: number): string | null => {
+    const i = weeks.findIndex((w) => w.block.id === block && w.week === week)
+    const n = i < 0 ? undefined : trainedIn(mine, weeks[i]!, start) ?? (i < at ? undefined : stretch + i - at)
+    return n === undefined ? null : addDays(start, n * 7)
   }
-  return null
+  return {
+    weekStart,
+    /** The date a session was done, or else the date it is planned for. */
+    dateOf(block: string, week: number, day: Day): string | null {
+      const done = mine.find((w) => w.block === block && w.week === week && w.day === day.id)
+      if (done) return done.date
+      const first = weekStart(block, week)
+      return first && day.weekday !== undefined ? addDays(first, offsetOf(day, start)) : null
+    },
+  }
 }
 
 /**
@@ -213,7 +256,7 @@ function nextScheduled(blocks: Block[], mine: Workout[], today: string): { block
  * Starting a session in a later week leaves the skipped ones behind. Null once nothing is left ahead.
  */
 export function nextSession(blocks: Block[], workouts: Workout[], today?: string, start?: string): { block: string; week: number; day: string } | null {
-  const mine = workouts.filter((w) => !w.deleted && isPlanned(w) && blocks.some((b) => b.id === w.block))
+  const mine = plannedIn(blocks, workouts)
   if (today && isScheduled(blocks)) return start ? nextFromStart(blocks, mine, today, start) : nextScheduled(blocks, mine, today)
   const done = new Set(mine.map((w) => `${w.block}:${w.week}:${w.day}`))
   const last = mine.sort((a, b) => b.startedAt - a.startedAt)[0]
