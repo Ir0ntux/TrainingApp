@@ -25,7 +25,7 @@ export const EQUIPMENT: { id: string; name: string }[] = [
   { id: 'heavybag', name: 'Heavy bag' },
   { id: 'gripper', name: 'Grippers and grip tools' },
   // Space counts as equipment, so anything that needs it is replaced like a missing machine.
-  { id: 'throwing', name: 'Room to throw a ball at a wall or overhead' },
+  { id: 'throwing', name: 'Ball throws at a wall or overhead' },
 ]
 
 /** Typical home gym weights, used until someone enters their own. */

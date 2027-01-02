@@ -106,7 +106,7 @@ export function People() {
   return (
     <section class="people">
       <h2>People</h2>
-      <p>Each person has their own password, program, history and check-ins. The gym is shared.</p>
+      <p>Each person has their own password, program, history and check-ins. Gym weights are shared.</p>
       {me && <NameForm key={me.name} label="Your name" action="Save" start={me.name} onSave={rename} />}
       {others.length > 0 && (
         <ul>
