@@ -1,11 +1,12 @@
 import { useState } from 'preact/hooks'
 import { EQUIPMENT, EXERCISES, getExercise } from '../../shared/exercises.ts'
 import { AVOIDABLE, CARDIO_TARGET, DAY_TYPES, GOALS, PROGRAMS, STARTER_WEEK, cardioMinutes, generateBlocks, steadyChoices, trainingDays, weekFrom } from '../../shared/generate.ts'
-import { currentCycle, estimateMinutes } from '../../shared/program.ts'
+import { currentCycle, estimateMinutes, inOrder } from '../../shared/program.ts'
 import type { Block, Cycle, DayType, Goal, Inputs, Item, ProgramType } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
-import { WEEKDAYS, newId, target } from './format.ts'
+import { WEEKDAYS, localDate, newId, target } from './format.ts'
 import { MaxesCard } from './maxes.tsx'
+import { StartDate, canMove } from './start.tsx'
 import { Stepper } from './stepper.tsx'
 import { saveCycle, useApp } from './store.ts'
 
@@ -23,7 +24,7 @@ export function Program({ onStarted }: { onStarted: () => void }) {
       <Questions start={cycle?.inputs} replacing={!!cycle} onCancel={cycle ? () => setAsking(false) : undefined}
         onDraft={(inputs) => {
           const id = newId()
-          setDraft({ id, createdAt: 0, inputs, blocks: generateBlocks(id, inputs, app.settings.equipment), ...(cycle?.maxes && { maxes: cycle.maxes }), changes: [], deleted: false, updatedAt: 0 })
+          setDraft({ id, createdAt: 0, start: localDate(), inputs, blocks: generateBlocks(id, inputs, app.settings.equipment), ...(cycle?.maxes && { maxes: cycle.maxes }), changes: [], deleted: false, updatedAt: 0 })
           scrollTo(0, 0)
         }} />
     )
@@ -167,6 +168,7 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
   const [spot, setSpot] = useState<Spot | null>(null)
   const [reason, setReason] = useState('')
   const [maxes, setMaxes] = useState(cycle.maxes)
+  const [start, setStart] = useState(cycle.start)
   const edited = blocks !== cycle.blocks
   const begun = (b: Block) => app.workouts.some((w) => !w.deleted && w.block === b.id)
   const touched = blocks.filter((b, i) => b !== cycle.blocks[i] && begun(b))
@@ -177,7 +179,7 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
     })))
   const save = () => {
     const changes = touched.map((b) => ({ at: Date.now(), block: b.id, reason: reason.trim() }))
-    saveCycle({ ...cycle, createdAt: cycle.createdAt || Date.now(), blocks, ...(maxes && { maxes }), changes: [...cycle.changes, ...changes] })
+    saveCycle({ ...cycle, createdAt: cycle.createdAt || Date.now(), blocks, ...(start && { start }), ...(maxes && { maxes }), changes: [...cycle.changes, ...changes] })
     onSaved()
   }
   const lift = (b: Block) => b.days.filter((d) => d.type === 'Lift').length
@@ -188,6 +190,13 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
         <h1>{isNew ? 'Your draft program' : 'Your program'}</h1>
         <p>{cycle.inputs.program && `${PROGRAMS.find((p) => p.id === cycle.inputs.program)!.name}. `}Built for {goalList(cycle.inputs.goals)}. Tap any exercise to change it.</p>
       </header>
+      {canMove(cycle, app.workouts) && (
+        <StartDate start={start} onChange={(date) => {
+          setStart(date)
+          // A draft, or a program with other edits open, is saved as a whole.
+          if (!isNew && !edited) saveCycle({ ...cycle, start: date })
+        }} />
+      )}
       <MaxesCard blocks={blocks} maxes={maxes} onSave={(m) => {
         setMaxes(m)
         // A draft, or a program with other edits open, is saved as a whole.
@@ -211,7 +220,8 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
                 <p key={c.at}><em>Changed {new Date(c.at).toLocaleDateString()}: {c.reason}</em></p>
               ))}
             </div>
-            {block.days.map((day, di) => {
+            {inOrder(block.days, start).map((day) => {
+              const di = block.days.indexOf(day)
               const full = estimateMinutes(block, day, 2)
               const short = estimateMinutes(block, day, 2, false)
               return (

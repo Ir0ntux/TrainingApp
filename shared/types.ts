@@ -109,6 +109,8 @@ export interface Max {
 export interface Cycle {
   id: string
   createdAt: number
+  /** Date week 1 begins, YYYY-MM-DD. Without one, week 1 begins with the first session. */
+  start?: string
   inputs: Inputs
   blocks: Block[]
   /** Changes made to a block after training in it began. */

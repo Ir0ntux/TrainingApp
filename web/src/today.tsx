@@ -3,12 +3,13 @@ import { fitToGym, getExercise } from '../../shared/exercises.ts'
 import { steadyChoices } from '../../shared/generate.ts'
 import { blockToReview } from '../../shared/review.ts'
 import { weekOf, weekly } from '../../shared/stats.ts'
-import { EXTRA, QUICK, isPlanned, carriedSwaps, currentBlocks, currentCycle, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
+import { EXTRA, QUICK, isPlanned, carriedSwaps, currentBlocks, currentCycle, inOrder, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
 import { QUICK_TIMES, quickPlan, quickTypes, type QuickType } from '../../shared/quick.ts'
 import { describeCuts, returning, shorten, withReturning } from '../../shared/shorten.ts'
 import { answerVolume, volumeChanges } from '../../shared/volume.ts'
 import type { Inputs, Item, Plan } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
+import { StartDate, canMove } from './start.tsx'
 import { Stepper } from './stepper.tsx'
 import { WEEKDAYS, hours, localDate, newId, showDate, target } from './format.ts'
 import { WarmUp } from './warmup.tsx'
@@ -21,7 +22,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
   const app = useApp()
   const cycle = currentCycle(app.cycles)
   const blocks = currentBlocks(app.cycles)
-  const next = nextSession(blocks, app.workouts, localDate())
+  const next = nextSession(blocks, app.workouts, localDate(), cycle?.start)
   const end = blocks.at(-1)!
   const [pick, setPick] = useState(next ?? { block: end.id, week: end.weeks.length, day: end.days[0]!.id })
   const [minutes, setMinutes] = useState<number | null>(null)
@@ -59,7 +60,10 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
   const fixed = block.days.every((d) => d.weekday !== undefined)
   const due = next && blocks.find((b) => b.id === next.block)!.days.find((d) => d.id === next.day)!
   const weekday = new Date().getDay()
-  const resting = fixed && due && due.weekday !== weekday
+  const waiting = !!cycle?.start && cycle.start > localDate()
+  // Until the first session, the start is easy to get wrong, so it can be set here too.
+  const starting = cycle && canMove(cycle, app.workouts) && (waiting || !all.some((w) => isPlanned(w) && blocks.some((b) => b.id === w.block)))
+  const resting = !waiting && fixed && due && due.weekday !== weekday
 
   const begin = () => {
     const id = newId()
@@ -73,6 +77,11 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
   return (
     <>
       <Quick block={now.block} week={now.week} at={Math.max(0, blocks.findIndex((b) => b.id === now.block))} inputs={cycle?.inputs} onOpen={onOpen} />
+      {starting && (
+        <StartDate start={cycle.start} onChange={(start) => saveCycle({ ...cycle, start })}>
+          {waiting ? 'Week 1 begins on this date. You can still start a session before then.' : undefined}
+        </StartDate>
+      )}
       <header class="top">
         <h1>{block.name} block</h1>
         {cycle && <p>Block {blocks.indexOf(block) + 1} of {blocks.length}{block.aim && `. ${block.aim}`}</p>}
@@ -116,7 +125,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
       )}
 
       <div class="days" role="group" aria-label="Session">
-        {block.days.map((d) => {
+        {inOrder(block.days, cycle?.start).map((d) => {
           const w = live.find((x) => x.week === pick.week && x.day === d.id)
           return (
             <button key={d.id} class={d.type} aria-pressed={d.id === day.id} onClick={() => setPick({ ...pick, day: d.id })}>

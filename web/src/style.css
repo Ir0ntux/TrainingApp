@@ -227,3 +227,5 @@ select { font: inherit; width: 100%; min-height: 48px; padding: 8px 12px; border
 .maxes > table td { text-align: right; font-weight: 700; }
 .maxes .sheetlike th:first-child { width: 46%; padding: 0 8px; text-align: left; font-size: 1rem; }
 .item > .drills { margin: 0 16px 12px; }
+.start { display: grid; gap: 8px; }
+.start p { color: var(--soft); }

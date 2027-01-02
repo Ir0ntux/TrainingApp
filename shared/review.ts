@@ -1,5 +1,5 @@
 import { getExercise, swapOptions } from './exercises.ts'
-import { isPlanned, itemMinutes, nextSession, planOf } from './program.ts'
+import { isPlanned, isScheduled, itemMinutes, nextSession, planOf } from './program.ts'
 import { dayNumber, liftTrend, measured, sevenDay, weekOf } from './stats.ts'
 import type { Block, CheckIn, Cycle, Item, SetLog, Workout } from './types.ts'
 
@@ -18,10 +18,11 @@ interface Data { workouts: Workout[]; sets: SetLog[]; checkins: CheckIn[]; equip
  * all its sessions are logged, or when the calendar week of its last program week has passed.
  */
 export function blockToReview(cycle: Cycle, workouts: Workout[], today: string): { block: Block; next: Block } | null {
-  const ahead = nextSession(cycle.blocks, workouts, today)
+  const ahead = nextSession(cycle.blocks, workouts, today, cycle.start)
   let at = ahead ? cycle.blocks.findIndex((b) => b.id === ahead.block) : cycle.blocks.length
   const last = workouts.filter((w) => !w.deleted && isPlanned(w) && w.block === ahead?.block).sort((a, b) => b.startedAt - a.startedAt)[0]
-  if (last && last.week === cycle.blocks[at]!.weeks.length && weekOf(last.date) < weekOf(today)) at++
+  // With fixed training days, the next session already takes the calendar into account.
+  if (last && !isScheduled(cycle.blocks) && last.week === cycle.blocks[at]!.weeks.length && weekOf(last.date) < weekOf(today)) at++
   const block = cycle.blocks[at - 1]
   const next = cycle.blocks[at]
   if (!block || !next || cycle.reviewed?.includes(block.id)) return null
