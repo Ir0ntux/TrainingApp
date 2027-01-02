@@ -10,6 +10,7 @@ import { Chart } from './chart.tsx'
 import { localDate, newId, showDate } from './format.ts'
 import { History } from './history.tsx'
 import { saveCheckIn, saveCycle, useApp } from './store.ts'
+import { Summary } from './summary.tsx'
 
 const MEASURES: { key: Measure; name: string; unit: (u: Settings['unit']) => string; how: string }[] = [
   { key: 'weight', name: 'Body weight', unit: (u) => u, how: 'Same time of day. Daily is fine, since the chart averages 7 days.' },
@@ -21,20 +22,23 @@ const MEASURES: { key: Measure; name: string; unit: (u: Settings['unit']) => str
 
 export function Progress({ onOpen }: { onOpen: (id: string) => void }) {
   const app = useApp()
-  const [view, setView] = useState<'trends' | 'sessions'>('trends')
+  const [view, setView] = useState<'summary' | 'trends' | 'sessions'>('summary')
   const [editing, setEditing] = useState<CheckIn | 'new' | null>(null)
   return (
     <>
       <header class="top">
         <h1>Progress</h1>
-        <div class="rir two">
+        <div class="rir three">
+          <button aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Summary</button>
           <button aria-pressed={view === 'trends'} onClick={() => setView('trends')}>Trends</button>
           <button aria-pressed={view === 'sessions'} onClick={() => setView('sessions')}>Sessions</button>
         </div>
       </header>
-      {view === 'sessions' ? <History onOpen={onOpen} /> : (
+      {view !== 'sessions' && <BlockReview />}
+      {view === 'summary' && <Summary />}
+      {view === 'sessions' && <History onOpen={onOpen} />}
+      {view === 'trends' && (
         <>
-          <BlockReview />
           <button onClick={() => setEditing('new')}>Add a check-in</button>
           <Trends onEdit={setEditing} />
         </>

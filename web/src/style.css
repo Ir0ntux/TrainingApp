@@ -233,6 +233,21 @@ select { font: inherit; width: 100%; min-height: 48px; padding: 8px 12px; border
 .start { display: grid; gap: 8px; }
 .start p { color: var(--soft); }
 
+/* The training summary. */
+.stat-main { display: grid; gap: 8px; }
+.stat-main > b { font: 800 3rem/1 Archivo, 'Arial Black', sans-serif; }
+.stat-main p { color: var(--soft); }
+.stat-main progress { height: 8px; border-radius: 4px; overflow: clip; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.stats > div { display: grid; align-content: start; gap: 2px; padding: 14px; }
+.stats > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.stats dt { color: var(--soft); }
+.stats dd { display: grid; margin: 0; }
+.stats b { font-size: 1.6rem; line-height: 1.25; }
+.lifts :is(th, td) + :is(th, td) { text-align: right; padding-left: 10px; }
+.lifts thead th { font-size: .82rem; color: var(--soft); vertical-align: bottom; }
+.lifts tbody th small { display: block; }
+
 .phases { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .phases button { padding-inline: 4px; line-height: 1.2; }
 .phases small, .weeks small { display: block; }
