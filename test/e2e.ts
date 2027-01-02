@@ -172,6 +172,16 @@ await page.getByLabel('Start date').fill(inDays(2))
 await page.locator('.days button[aria-pressed=true]', { hasText: 'Upper body' }).waitFor()
 assert.match(await firstDay.innerText(), /Upper body/)
 await shot('11a-start')
+const label = (n: number, o: Intl.DateTimeFormatOptions) => new Date(`${inDays(n)}T12:00`).toLocaleDateString('en-US', o)
+const full = { weekday: 'short', month: 'short', day: 'numeric' } as const
+assert.ok((await firstDay.innerText()).includes(label(2, full)))
+await page.getByRole('group', { name: 'Phase' }).getByRole('button', { name: /^Build/ }).click()
+await page.getByRole('group', { name: 'Week' }).getByRole('button', { name: /^Week 3/ }).click()
+await page.locator('.plan .date', { hasText: label(2 + 6 * 7, full) }).waitFor()
+await shot('11b-ahead')
+const box = (await page.getByLabel('Start date').boundingBox())!
+const card = (await page.locator('.start').boundingBox())!
+assert.ok(box.x + box.width < card.x + card.width, 'date box stays inside its card')
 await until('start date on the server', () => store.getState(me()).cycles[0]?.start === inDays(2))
 await page.getByLabel('Start date').fill(inDays(0))
 await page.locator('.days button[aria-pressed=true]', { hasText: 'Lower body' }).waitFor()

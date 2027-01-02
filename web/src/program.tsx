@@ -1,10 +1,10 @@
 import { useState } from 'preact/hooks'
 import { EQUIPMENT, EXERCISES, getExercise } from '../../shared/exercises.ts'
 import { AVOIDABLE, CARDIO_TARGET, DAY_TYPES, GOALS, PROGRAMS, STARTER_WEEK, cardioMinutes, generateBlocks, steadyChoices, trainingDays, weekFrom } from '../../shared/generate.ts'
-import { currentCycle, estimateMinutes, inOrder } from '../../shared/program.ts'
+import { calendar, currentCycle, estimateMinutes, inOrder, isScheduled } from '../../shared/program.ts'
 import type { Block, Cycle, DayType, Goal, Inputs, Item, ProgramType } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
-import { WEEKDAYS, localDate, newId, target } from './format.ts'
+import { WEEKDAYS, localDate, newId, shortDate, target } from './format.ts'
 import { MaxesCard } from './maxes.tsx'
 import { StartDate, canMove } from './start.tsx'
 import { Stepper } from './stepper.tsx'
@@ -169,6 +169,8 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
   const [reason, setReason] = useState('')
   const [maxes, setMaxes] = useState(cycle.maxes)
   const [start, setStart] = useState(cycle.start)
+  const dates = start && isScheduled(cycle.blocks) ? calendar(cycle.blocks, app.workouts, localDate(), start) : null
+  const begins = (b: Block) => { const d = dates?.weekStart(b.id, 1); return d ? `, from ${shortDate(d)}` : '' }
   const edited = blocks !== cycle.blocks
   const begun = (b: Block) => app.workouts.some((w) => !w.deleted && w.block === b.id)
   const touched = blocks.filter((b, i) => b !== cycle.blocks[i] && begun(b))
@@ -206,7 +208,7 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
         const cardio = cardioMinutes(block)
         return (
           <details key={block.id} class="card" open={bi === 0}>
-            <summary>{block.name}<small>Weeks {bi * 4 + 1}–{bi * 4 + block.weeks.length}</small></summary>
+            <summary>{block.name}<small>Weeks {bi * 4 + 1}–{bi * 4 + block.weeks.length}{begins(block)}</small></summary>
             <div class="facts">
               <p>{block.aim}</p>
               <p>

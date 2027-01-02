@@ -44,7 +44,10 @@ button[aria-pressed='true'] small { color: inherit; }
 .quiet.bad { color: var(--red); }
 .danger { background: var(--red); border-color: var(--red); color: var(--on-red); }
 input:not([type='checkbox']), textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
-label { display: grid; gap: 6px; }
+label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+/* On an iPhone a date box keeps its own width and padding, and runs past its card, unless its native look is off. */
+input[type='date'] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+input::-webkit-date-and-time-value { text-align: left; }
 
 main, form, fieldset, .sheet { display: grid; gap: 16px; align-content: start; min-width: 0; }
 main { max-width: 640px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
@@ -244,3 +247,8 @@ select { font: inherit; width: 100%; min-height: 48px; padding: 8px 12px; border
 .lifts :is(th, td) + :is(th, td) { text-align: right; padding-left: 10px; }
 .lifts thead th { font-size: .82rem; color: var(--soft); vertical-align: bottom; }
 .lifts tbody th small { display: block; }
+
+.phases { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.phases button { padding-inline: 4px; line-height: 1.2; }
+.phases small, .weeks small { display: block; }
+.plan .date { color: var(--ink); font-weight: 650; }
