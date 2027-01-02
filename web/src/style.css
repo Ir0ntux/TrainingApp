@@ -185,3 +185,10 @@ select { font: inherit; width: 100%; min-height: 48px; padding: 8px 12px; border
 .chart > header small { font-size: .85rem; font-weight: 400; color: var(--soft); }
 .volume { display: grid; gap: 8px; }
 .volume h2 { font-size: 1.1rem; }
+.people, .people ul { display: grid; gap: 12px; }
+.people { margin-top: 12px; padding-top: 24px; border-top: 1px solid var(--line); }
+.people p:not(.note), .hint { color: var(--soft); }
+.people li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; }
+.people li span { display: grid; }
+.name { grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
+.name .note { grid-column: 1 / -1; }

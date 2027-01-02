@@ -5,29 +5,37 @@ const YEAR = 365 * 24 * 3600 * 1000
 export const SESSION_SECONDS = YEAR / 1000
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex')
 
-export const hasPassword = (s: Store) => s.getKv('password') !== null
-
-export function setPassword(s: Store, password: string) {
+/** Also signs the profile out everywhere. */
+export function setPassword(s: Store, profile: string, password: string) {
   const salt = randomBytes(16)
-  s.setKv('password', `${salt.toString('hex')}:${scryptSync(password, salt, 32).toString('hex')}`)
-  s.db.exec('DELETE FROM sessions')
+  s.db.prepare('UPDATE profiles SET password = ? WHERE id = ?')
+    .run(`${salt.toString('hex')}:${scryptSync(password, salt, 32).toString('hex')}`, profile)
+  s.db.prepare('DELETE FROM sessions WHERE profile = ?').run(profile)
 }
 
-export function checkPassword(s: Store, password: string): boolean {
-  const [salt, hash] = (s.getKv('password') ?? '').split(':')
+/** The person picks a new password the next time they choose their profile. */
+export function clearPassword(s: Store, profile: string) {
+  s.db.prepare('UPDATE profiles SET password = NULL WHERE id = ?').run(profile)
+  s.db.prepare('DELETE FROM sessions WHERE profile = ?').run(profile)
+}
+
+export function checkPassword(s: Store, profile: string, password: string): boolean {
+  const row = s.db.prepare('SELECT password FROM profiles WHERE id = ?').get(profile) as { password: string | null } | undefined
+  const [salt, hash] = (row?.password ?? '').split(':')
   if (!salt || !hash) return false
   return timingSafeEqual(scryptSync(password, Buffer.from(salt, 'hex'), 32), Buffer.from(hash, 'hex'))
 }
 
-export function createSession(s: Store): string {
+export function createSession(s: Store, profile: string): string {
   const token = randomBytes(32).toString('base64url')
   s.db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now())
-  s.db.prepare('INSERT INTO sessions VALUES (?, ?)').run(hashToken(token), Date.now() + YEAR)
+  s.db.prepare('INSERT INTO sessions (token, expires, profile) VALUES (?, ?, ?)').run(hashToken(token), Date.now() + YEAR, profile)
   return token
 }
 
-export const validSession = (s: Store, token: string) =>
-  !!s.db.prepare('SELECT 1 FROM sessions WHERE token = ? AND expires > ?').get(hashToken(token), Date.now())
+/** The id of the profile this token is signed in to. */
+export const sessionProfile = (s: Store, token: string): string | null =>
+  (s.db.prepare('SELECT profile FROM sessions WHERE token = ? AND expires > ?').get(hashToken(token), Date.now()) as { profile: string } | undefined)?.profile ?? null
 
 export const endSession = (s: Store, token: string) =>
   s.db.prepare('DELETE FROM sessions WHERE token = ?').run(hashToken(token))

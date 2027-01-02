@@ -12,7 +12,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
-    "test:e2e": "node test/e2e.ts",
+    "test:e2e": "node test/e2e.ts && node test/e2e-profiles.ts",
     "backup": "node scripts/backup.ts",
     "restore": "node scripts/restore.ts",
     "reset-password": "node scripts/reset-password.ts",

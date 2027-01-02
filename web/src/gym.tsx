@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import { EQUIPMENT } from '../../shared/exercises.ts'
 import type { Settings } from '../../shared/types.ts'
-import { saveSettings, signOut, useApp } from './store.ts'
+import { saveSettings, useApp } from './store.ts'
 
 const KG = { smallestPlate: 1.25, stackStep: 2.5, dumbbells: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24] }
 const LB = { smallestPlate: 2.5, stackStep: 5, dumbbells: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50] }
@@ -19,7 +19,7 @@ export function Gym({ first = false }: { first?: boolean }) {
   const [message, setMessage] = useState<{ bad: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const has = (id: string) => equipment.includes(id)
-  const anyLogged = app.sets.some((x) => !x.deleted && x.weight !== null)
+  const anyLogged = app.unitLocked || app.sets.some((x) => !x.deleted && x.weight !== null)
 
   const pickUnit = (u: Settings['unit']) => {
     setUnit(u)
@@ -46,7 +46,7 @@ export function Gym({ first = false }: { first?: boolean }) {
     <form onSubmit={save}>
       <header class="top">
         <h1>{first ? 'What is in your gym?' : 'My gym'}</h1>
-        <p>Sessions only use what you tick. Anything missing is replaced with a match you can do.</p>
+        <p>Sessions only use what you tick. Anything missing is replaced with a match you can do.{app.profiles.length > 1 && ' Everyone here shares this gym.'}</p>
       </header>
       <fieldset>
         <legend>Equipment</legend>
@@ -81,9 +81,6 @@ export function Gym({ first = false }: { first?: boolean }) {
       </fieldset>
       {message && <p class={`note ${message.bad ? 'bad' : ''}`} role="status">{message.text}</p>}
       <button class="primary" disabled={busy}>{first ? 'Save and see the plan' : 'Save gym'}</button>
-      {!first && (app.pending
-        ? <p>Sign out is available once your {app.pending} waiting {app.pending === 1 ? 'entry has' : 'entries have'} reached the server.</p>
-        : <button type="button" class="quiet" onClick={() => signOut().catch((e) => setMessage({ bad: true, text: e.message }))}>Sign out</button>)}
     </form>
   )
 }

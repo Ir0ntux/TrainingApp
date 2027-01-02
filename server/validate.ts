@@ -164,3 +164,11 @@ export function parseSettings(v: unknown): Settings {
 export function parsePassword(v: unknown): string {
   return str(obj(v, 'request').password, 'password', 200)
 }
+
+export const parseProfileId = (v: unknown): string => id(obj(v, 'request').profile, 'profile')
+
+export function parseName(v: unknown): string {
+  const name = str(obj(v, 'request').name, 'name', 200).trim().replace(/\s+/g, ' ')
+  if (!name || name.length > 30) throw new BadInput('Use a name of 1 to 30 characters.')
+  return name
+}

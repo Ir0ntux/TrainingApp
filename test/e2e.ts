@@ -11,6 +11,7 @@ import { sample } from './sample.ts'
 
 const shots = process.env.SHOTS
 const store = openStore(join(mkdtempSync(join(tmpdir(), 'training-e2e-')), 'a.db'))
+const me = () => store.getProfiles()[0]!.id
 const dist = join(import.meta.dirname, '..', 'dist')
 const PORT = 8099
 const listen = () => createApp(store, dist).listen(PORT)
@@ -29,6 +30,7 @@ const until = async (what: string, ok: () => boolean) => {
 }
 
 await page.goto(`http://localhost:${PORT}/`)
+await page.getByLabel('Your name').fill('Sam')
 await page.getByLabel('Password').fill('correct horse')
 await button('Set password').click()
 
@@ -53,7 +55,7 @@ await button('3').click()
 await page.getByText('185 lb × 8 reps, 3 left').first().waitFor()
 await page.getByRole('timer').waitFor()
 await shot('3-session')
-await until('sets on the server', () => store.getState().sets.length === 5)
+await until('sets on the server', () => store.getState(me()).sets.length === 5)
 
 // Server goes away: keep logging, and survive closing and reopening the app.
 assert.ok(await page.evaluate(() => Promise.race([
@@ -68,12 +70,12 @@ await shot('4-offline')
 await page.reload()
 await button(/^Session still open/).click()
 await page.getByText(/Set 2/).first().waitFor()
-assert.equal(store.getState().sets.length, 5)
+assert.equal(store.getState(me()).sets.length, 5)
 
 // Server comes back.
 server = listen()
 await page.evaluate(() => dispatchEvent(new Event('online')))
-await until('offline set sent', () => store.getState().sets.length === 6)
+await until('offline set sent', () => store.getState(me()).sets.length === 6)
 
 // Pair alternates between its two exercises.
 await page.getByLabel(/^Weight, lb per hand/).fill('25')
@@ -89,8 +91,8 @@ await button('Finish', true).click()
 await page.getByRole('dialog').getByRole('button', { name: '6', exact: true }).click()
 await shot('5-finish')
 await page.getByRole('dialog').getByRole('button', { name: 'Finish session' }).click()
-await until('finished on the server', () => store.getState().workouts[0]?.effort === 6)
-assert.ok(store.getState().sets.some((s) => s.weight === 190))
+await until('finished on the server', () => store.getState(me()).workouts[0]?.effort === 6)
+assert.ok(store.getState(me()).sets.some((s) => s.weight === 190))
 
 await button('Progress').click()
 await button('Sessions').click()
@@ -124,7 +126,7 @@ await button(/^Dumbbell reverse lunge/).waitFor()
 await shot('10-draft')
 await button('Start this program').click()
 await page.getByText(/Block 1 of 3/).waitFor()
-await until('program on the server', () => store.getState().cycles.length === 1)
+await until('program on the server', () => store.getState(me()).cycles.length === 1)
 await shot('11-today')
 await button('Start session').click()
 await button(/Dumbbell reverse lunge/).waitFor()
@@ -133,7 +135,7 @@ await page.getByText(/Estimated from 190 lb × 8/).waitFor()
 await page.getByText(/Estimated from/).scrollIntoViewIfNeeded()
 if (shots) await page.screenshot({ path: join(shots, '12-advice.png') })
 await button('3').click()
-await until('session keeps its plan', () => store.getState().workouts.some((w) => w.plan?.items.some((i) => i.ex === 'reverse-lunge')))
+await until('session keeps its plan', () => store.getState(me()).workouts.some((w) => w.plan?.items.some((i) => i.ex === 'reverse-lunge')))
 
 // Less time mid-session keeps what is logged and drops the rest.
 await button('Short on time').click()
@@ -187,7 +189,7 @@ await shot('16-lift-only')
 const monday = new Date(Date.parse(weekOf(new Date().toISOString().slice(0, 10))) - 28 * 86400000).toISOString().slice(0, 10)
 const past = sample({ start: monday, gain: 0, loss: 0 })
 past.cycle.createdAt = past.cycle.updatedAt = Date.now() + 1000
-store.sync(past.workouts, past.sets, [past.cycle], past.checkins)
+store.sync(me(), past.workouts, past.sets, [past.cycle], past.checkins)
 await page.reload()
 await button(/The Return block is over/).click()
 await page.getByText('Return block review').waitFor()
@@ -203,10 +205,10 @@ await page.getByRole('textbox', { name: /^Body weight/ }).fill('196.5')
 await page.getByRole('textbox', { name: /^Toe reach/ }).fill('-1.5')
 await shot('18-check-in')
 await button('Save check-in').click()
-await until('check-in on the server', () => store.getState().checkins.some((c) => c.weight === 196.5 && c.toes === -1.5))
+await until('check-in on the server', () => store.getState(me()).checkins.some((c) => c.weight === 196.5 && c.toes === -1.5))
 await button('Update Build').click()
 await page.getByText('Return block review').waitFor({ state: 'detached' })
-await until('review on the server', () => store.getState().cycles.some((c) => c.reviewed?.length === 1 && c.changes.length > 0))
+await until('review on the server', () => store.getState(me()).cycles.some((c) => c.reviewed?.length === 1 && c.changes.length > 0))
 
 // A session rated above its planned range offers less work, and waits for an answer.
 await button('Today').click()
@@ -220,7 +222,7 @@ await page.getByText(/was 10 out of 10. The plan aimed for 7 to 8/).waitFor()
 await shot('19-volume')
 await button('Make the change').click()
 await page.getByText(/was 10 out of 10/).waitFor({ state: 'detached' })
-await until('volume answer on the server', () => store.getState().cycles.some((c) => c.answered?.length === 1))
+await until('volume answer on the server', () => store.getState(me()).cycles.some((c) => c.answered?.length === 1))
 
 const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
 assert.ok(wide <= 0, `Page is ${wide}px too wide`)

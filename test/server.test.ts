@@ -26,19 +26,20 @@ const server = createApp(store, join(dir, 'dist')).listen(0)
 after(() => { server.close(); store.close() })
 const base = () => `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 let cookie = ''
+const me = () => store.getProfiles()[0]?.id ?? 'first'
 const call = (method: string, path: string, body?: unknown) =>
   fetch(base() + path, {
-    method, headers: { cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+    method, headers: { cookie, 'x-profile': me(), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
 test('data is closed until a password is set, and setup works only once', async () => {
   assert.equal((await call('GET', '/api/state')).status, 401)
-  assert.equal((await call('POST', '/api/setup', { password: 'short' })).status, 400)
-  const ok = await call('POST', '/api/setup', { password: 'long enough' })
+  assert.equal((await call('POST', '/api/setup', { name: 'Sam', password: 'short' })).status, 400)
+  const ok = await call('POST', '/api/setup', { name: 'Sam', password: 'long enough' })
   assert.equal(ok.status, 200)
   cookie = ok.headers.get('set-cookie')!.split(';')[0]!
-  assert.equal((await call('POST', '/api/setup', { password: 'another one' })).status, 409)
+  assert.equal((await call('POST', '/api/setup', { profile: me(), password: 'another one' })).status, 409)
   assert.equal((await call('GET', '/api/state')).status, 200)
 })
 
@@ -69,21 +70,21 @@ test('files outside the web folder are not served', async () => {
 })
 
 test('repeated wrong passwords lock sign-in', async () => {
-  for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/api/login', { password: 'wrong' })).status, 401)
-  assert.equal((await call('POST', '/api/login', { password: 'long enough' })).status, 429)
+  for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/api/login', { profile: me(), password: 'wrong' })).status, 401)
+  assert.equal((await call('POST', '/api/login', { profile: me(), password: 'long enough' })).status, 429)
 })
 
 test('a backup restores the data that was lost', () => {
   const file = join(dir, 'b.db')
   const backups = join(dir, 'backups')
   let s = openStore(file)
-  s.sync([workout()], [set()])
+  s.sync('a', [workout()], [set()])
   const saved = backup(file, backups)
-  s.sync([], [set({ deleted: true, updatedAt: 9000 })])
+  s.sync('a', [], [set({ deleted: true, updatedAt: 9000 })])
   s.close()
   assert.ok(restore(saved, file))
   s = openStore(file)
-  assert.deepEqual(s.getState().sets, [set()])
+  assert.deepEqual(s.getState('a').sets, [set()])
   s.close()
   for (let d = 1; d <= 40; d++) backup(file, backups, new Date(2027, 1, d))
   assert.equal(readdirSync(backups).length, 30)
@@ -147,6 +148,6 @@ test('check-ins sync, keep the newest edit, and reject bad numbers', async () =>
   const send = (c: object) => call('POST', '/api/sync', { workouts: [], sets: [], cycles: [], checkins: [c] })
   assert.equal((await send(checkin)).status, 200)
   await send({ ...checkin, weight: 150, updatedAt: 5 })
-  assert.deepEqual(store.getState().checkins, [checkin])
+  assert.deepEqual(store.getState(me()).checkins, [checkin])
   assert.equal((await send({ ...checkin, weight: 'heavy', updatedAt: 20 })).status, 400)
 })
