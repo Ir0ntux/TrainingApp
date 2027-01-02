@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { parseCycle } from '../server/validate.ts'
 import { DEFAULT_SETTINGS, EQUIPMENT, getExercise } from '../shared/exercises.ts'
 import { PROGRAMS, STARTER_WEEK, generateBlocks, trainingDays, weekFrom } from '../shared/generate.ts'
-import { estimateMinutes, inOrder, itemMinutes, nextSession } from '../shared/program.ts'
+import { calendar, estimateMinutes, inOrder, itemMinutes, nextSession } from '../shared/program.ts'
 import { advise, stepWeight } from '../shared/progress.ts'
 import { QUICK_TIMES, quickPlan, quickTypes } from '../shared/quick.ts'
 import { blockToReview } from '../shared/review.ts'
@@ -173,4 +173,25 @@ test('a block is not called over on the Monday after a Sunday session', () => {
   const sent = JSON.parse(JSON.stringify({ ...cycle, start: '2027-01-03' }))
   assert.equal(parseCycle(sent).start, '2027-01-03')
   assert.ok(!('start' in parseCycle({ ...sent, start: undefined })))
+})
+
+test('every session of a cycle has a date, and the dates follow what was trained', () => {
+  const on = (today: string, week: number, day: number, list: Workout[] = [], block = 0) =>
+    calendar(blocks, list, today, '2027-01-03').dateOf(blocks[block]!.id, week, blocks[block]!.days[day]!)
+  assert.equal(on('2027-01-01', 1, 0), '2027-01-03')
+  assert.equal(on('2027-01-01', 2, 1), '2027-01-12')
+  assert.equal(on('2027-01-01', 1, 0, [], 1), '2027-01-31', 'second block')
+  assert.equal(on('2027-01-01', 4, 2, [], 2), '2027-03-25', 'last session of week 12')
+  const first = logged(['2027-01-04', 1, 0], ['2027-01-05', 1, 1])
+  assert.equal(on('2027-01-08', 1, 0, first), '2027-01-04', 'the day it was really done')
+  assert.equal(on('2027-01-08', 1, 2, first), '2027-01-07', 'missed')
+  assert.equal(on('2027-01-08', 2, 0, first), '2027-01-10')
+  assert.equal(on('2027-01-25', 2, 0, first), '2027-01-24', 'weeks away push the rest back')
+  const whole = logged(['2027-01-03', 1, 0], ['2027-01-05', 1, 1], ['2027-01-07', 1, 2])
+  assert.equal(on('2027-01-07', 2, 0, whole), '2027-01-10')
+  assert.equal(on('2027-01-07', 1, 2, logged(['2027-01-12', 2, 1])), null, 'a week passed over has no date')
+  // A week finished early leads to the first day of the next one.
+  assert.equal(nextSession(blocks, whole, '2027-01-08', '2027-01-03')!.day, blocks[0]!.days[0]!.id)
+  // Across the change to summer time.
+  assert.equal(on('2027-03-13', 3, 0, [], 2), calendar(blocks, [], '2027-03-13', '2027-01-03').weekStart(blocks[2]!.id, 3))
 })

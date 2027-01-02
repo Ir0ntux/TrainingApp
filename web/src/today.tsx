@@ -3,7 +3,7 @@ import { fitToGym, getExercise } from '../../shared/exercises.ts'
 import { steadyChoices } from '../../shared/generate.ts'
 import { blockToReview } from '../../shared/review.ts'
 import { weekOf, weekly } from '../../shared/stats.ts'
-import { EXTRA, QUICK, isPlanned, carriedSwaps, currentBlocks, currentCycle, inOrder, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
+import { EXTRA, QUICK, calendar, isPlanned, carriedSwaps, currentBlocks, currentCycle, inOrder, isScheduled, itemMinutes, nextSession, planFor } from '../../shared/program.ts'
 import { QUICK_TIMES, quickPlan, quickTypes, type QuickType } from '../../shared/quick.ts'
 import { describeCuts, returning, shorten, withReturning } from '../../shared/shorten.ts'
 import { answerVolume, volumeChanges } from '../../shared/volume.ts'
@@ -11,7 +11,7 @@ import type { Inputs, Item, Plan } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
 import { StartDate, canMove } from './start.tsx'
 import { Stepper } from './stepper.tsx'
-import { WEEKDAYS, hours, localDate, newId, showDate, target } from './format.ts'
+import { WEEKDAYS, hours, localDate, newId, shortDate, showDate, target } from './format.ts'
 import { WarmUp } from './warmup.tsx'
 import { saveCycle, saveSet, saveWorkout, useApp } from './store.ts'
 
@@ -52,7 +52,9 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
   const goal = blocks.find((b) => b.id === now.block)?.weeks[now.week - 1]?.cardio
   const cardio = weekly(app.workouts, app.sets, app.cycles, localDate(), 1)[0]?.cardio ?? 0
   const [walking, setWalking] = useState(false)
-  const following = blocks[blocks.indexOf(block) + 1]
+  const dates = cycle?.start && isScheduled(blocks) ? calendar(blocks, app.workouts, localDate(), cycle.start) : null
+  const date = dates?.dateOf(block.id, pick.week, day)
+  const from = (b: string, week: number) => { const d = dates?.weekStart(b, week); return d && <small>{shortDate(d)}</small> }
   const review = cycle && blockToReview(cycle, app.workouts, localDate())
 
   const offer = cycle && volumeChanges(cycle, app.workouts, app.sets)[0]
@@ -85,9 +87,16 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
       <header class="top">
         <h1>{block.name} block</h1>
         {cycle && <p>Block {blocks.indexOf(block) + 1} of {blocks.length}{block.aim && `. ${block.aim}`}</p>}
+        {blocks.length > 1 && (
+          <div class="phases" role="group" aria-label="Phase">
+            {blocks.map((b) => (
+              <button key={b.id} aria-pressed={b.id === block.id} onClick={() => b.id !== block.id && setPick(next?.block === b.id ? next : { block: b.id, week: 1, day: inOrder(b.days, cycle?.start)[0]!.id })}>{b.name}{from(b.id, 1)}</button>
+            ))}
+          </div>
+        )}
         <div class="weeks" role="group" aria-label="Week">
           {block.weeks.map((_, i) => (
-            <button key={i} aria-pressed={pick.week === i + 1} onClick={() => setPick({ ...pick, week: i + 1 })}>Week {i + 1}</button>
+            <button key={i} aria-pressed={pick.week === i + 1} onClick={() => setPick({ ...pick, week: i + 1 })}>Week {i + 1}{from(block.id, i + 1)}</button>
           ))}
         </div>
         <p>{block.weeks[pick.week - 1]!.note}</p>
@@ -127,9 +136,10 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
       <div class="days" role="group" aria-label="Session">
         {inOrder(block.days, cycle?.start).map((d) => {
           const w = live.find((x) => x.week === pick.week && x.day === d.id)
+          const on = dates?.dateOf(block.id, pick.week, d)
           return (
             <button key={d.id} class={d.type} aria-pressed={d.id === day.id} onClick={() => setPick({ ...pick, day: d.id })}>
-              <span>{d.weekday !== undefined && <em>{WEEKDAYS[d.weekday]}</em>}{d.name}</span>
+              <span>{d.weekday !== undefined && <em>{on ? showDate(on) : WEEKDAYS[d.weekday]}</em>}{d.name}</span>
               <small>{w ? (w.finishedAt ? 'Done' : 'Open') : d.type === 'Lift' ? 'Lift' : 'Cardio'}</small>
             </button>
           )
@@ -146,6 +156,7 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
       {walking && <ExtraCardio block={now.block} week={now.week} usual={cycle?.inputs.cardio} onClose={() => setWalking(false)} />}
 
       <section class={`card plan ${day.type}`}>
+        {date && <p class="date">{showDate(date)}</p>}
         <h2>{day.name}</h2>
         <p>{day.aim}. About {logged ? itemMinutes(plan.items, shownAs) : short?.minutes ?? fullMinutes} minutes.</p>
         {!logged && choices.length > 0 && (
@@ -175,9 +186,6 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
           {!logged ? 'Start session' : logged.finishedAt ? 'View session' : 'Resume session'}
         </button>
       </section>
-      {following && pick.week === block.weeks.length && (
-        <button class="quiet" onClick={() => setPick({ block: following.id, week: 1, day: following.days[0]!.id })}>Go to the {following.name} block</button>
-      )}
     </>
   )
 }
