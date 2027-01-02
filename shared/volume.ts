@@ -1,5 +1,5 @@
 import { getExercise } from './exercises.ts'
-import { EXTRA, itemMinutes, planOf } from './program.ts'
+import { isPlanned, itemMinutes, planOf } from './program.ts'
 import type { Block, Cycle, Day, Item, SetLog, Workout } from './types.ts'
 
 /*
@@ -65,7 +65,7 @@ export function volumeChanges(cycle: Cycle, workouts: Workout[], sets: SetLog[])
   const answered = new Set(cycle.answered)
   const seen = new Set<string>()
   const out: VolumeChange[] = []
-  for (const w of workouts.filter((x) => !x.deleted && x.finishedAt && x.day !== EXTRA).sort((a, b) => b.startedAt - a.startedAt)) {
+  for (const w of workouts.filter((x) => !x.deleted && x.finishedAt && isPlanned(x)).sort((a, b) => b.startedAt - a.startedAt)) {
     const block = cycle.blocks.find((b) => b.id === w.block)
     const day = block?.days.find((d) => d.id === w.day)
     if (!block || !day || seen.has(day.name)) continue

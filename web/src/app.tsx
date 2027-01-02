@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { currentBlocks, nextSession } from '../../shared/program.ts'
 import { Brand } from './brand.tsx'
+import { localDate } from './format.ts'
 import { Gym } from './gym.tsx'
 import { NameMe, People, SignIn } from './people.tsx'
 import { Progress } from './progress.tsx'
@@ -43,7 +44,7 @@ export function App() {
       <main>
         <SyncNote />
         {app.profile?.name === '' && <NameMe />}
-        {tab === 'today' && <Today key={JSON.stringify(nextSession(currentBlocks(app.cycles), app.workouts))} onOpen={show} onPlan={() => go('program')} onReview={() => go('progress')} />}
+        {tab === 'today' && <Today key={JSON.stringify(nextSession(currentBlocks(app.cycles), app.workouts, localDate()))} onOpen={show} onPlan={() => go('program')} onReview={() => go('progress')} />}
         {tab === 'program' && <Program onStarted={() => go('today')} />}
         {tab === 'progress' && <Progress onOpen={show} />}
         {tab === 'gym' && <><Gym key={app.gymRevision} /><People /></>}

@@ -1,10 +1,10 @@
 import { useState } from 'preact/hooks'
 import { EXERCISES, getExercise } from '../../shared/exercises.ts'
-import { AVOIDABLE, CARDIO_TARGET, GOALS, cardioMinutes, generateBlocks, steadyChoices } from '../../shared/generate.ts'
+import { AVOIDABLE, CARDIO_TARGET, DAY_TYPES, GOALS, PROGRAMS, STARTER_WEEK, cardioMinutes, generateBlocks, steadyChoices, trainingDays, weekFrom } from '../../shared/generate.ts'
 import { currentCycle, estimateMinutes } from '../../shared/program.ts'
-import type { Block, Cycle, Goal, Inputs, Item } from '../../shared/types.ts'
+import type { Block, Cycle, DayType, Goal, Inputs, Item, ProgramType } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
-import { newId, target } from './format.ts'
+import { WEEKDAYS, newId, target } from './format.ts'
 import { MaxesCard } from './maxes.tsx'
 import { Stepper } from './stepper.tsx'
 import { saveCycle, useApp } from './store.ts'
@@ -35,14 +35,24 @@ function Questions({ start, replacing, onDraft, onCancel }: {
   start?: Inputs; replacing: boolean; onDraft: (i: Inputs) => void; onCancel?: () => void
 }) {
   const [goals, setGoals] = useState<Goal[]>(start?.goals ?? [])
-  const [days, setDays] = useState(start?.days ?? 3)
+  const { equipment } = useApp().settings
+  const [program, setProgram] = useState<ProgramType>(start?.program ?? 'general')
+  const [week, setWeek] = useState<DayType[]>(start ? weekFrom(start) : STARTER_WEEK.general)
+  // A week the person has set is theirs. Until then it follows the program type.
+  const [ownWeek, setOwnWeek] = useState(!!start)
+  const days = trainingDays(week)
+  const bells = equipment.includes('kettlebells')
+  const needsBells = !bells && week.includes('kettlebell')
+  const choose = (p: ProgramType) => {
+    setProgram(p)
+    if (!ownWeek) setWeek(STARTER_WEEK[p].map((d) => (d === 'kettlebell' && !bells ? 'bodyweight' : d)))
+  }
   const [minutes, setMinutes] = useState(start?.minutes ?? 60)
   const [returning, setReturning] = useState(start ? false : true)
-  const machines = steadyChoices(useApp().settings.equipment)
+  const machines = steadyChoices(equipment)
   const [cardio, setCardio] = useState(machines.find((m) => m.id === start?.cardio)?.id ?? machines[0]!.id)
   const [cardioGoal, setCardioGoal] = useState(start?.cardioGoal ?? CARDIO_TARGET)
   const [liftOnly, setLiftOnly] = useState(start?.liftOnly ?? false)
-  const [armDays, setArmDays] = useState(start?.armDays ?? 0)
   const [avoid, setAvoid] = useState<string[]>(start?.avoid ?? [])
   const toggle = (g: Goal) => setGoals(goals.includes(g) ? goals.filter((x) => x !== g) : goals.length < 4 ? [...goals, g] : goals)
   return (
@@ -52,6 +62,30 @@ function Questions({ start, replacing, onDraft, onCancel }: {
         <p>You get a draft to check and edit before anything starts.</p>
       </header>
       <fieldset>
+        <legend>Program type</legend>
+        <div class="goals programs">
+          {PROGRAMS.map((p) => (
+            <button key={p.id} type="button" aria-pressed={program === p.id} onClick={() => choose(p.id)}><span><b>{p.name}</b><small>{p.about}</small></span></button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Your week</legend>
+        <div class="week">
+          {WEEKDAYS.map((name, d) => (
+            <label key={name}>
+              {name}
+              <select aria-label={name} value={week[d]} class={week[d] === 'off' ? 'off' : ''} onChange={(e) => { setOwnWeek(true); setWeek(week.map((t, i) => (i === d ? e.currentTarget.value as DayType : t))) }}>
+                {DAY_TYPES.filter((t) => t.id !== 'kettlebell' || bells || week[d] === 'kettlebell').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+        <p>{days} training {days === 1 ? 'day' : 'days'} a week. A type you use twice gets a different session each time.</p>
+        {ownWeek && <button type="button" class="quiet" onClick={() => { setOwnWeek(false); setWeek(STARTER_WEEK[program].map((d) => (d === 'kettlebell' && !bells ? 'bodyweight' : d))) }}>Use the suggested week</button>}
+        {needsBells && <p class="note bad">Tick Kettlebells in My gym to use kettlebell days.</p>}
+      </fieldset>
+      <fieldset>
         <legend>What matters most? Tap in order, up to four.</legend>
         <div class="goals">
           {GOALS.map((g) => (
@@ -59,12 +93,6 @@ function Questions({ start, replacing, onDraft, onCancel }: {
               <i>{goals.includes(g.id) ? goals.indexOf(g.id) + 1 : ''}</i>{g.name}
             </button>
           ))}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Training days a week</legend>
-        <div class="rir five">
-          {[2, 3, 4, 5, 6].map((n) => <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)}>{n}</button>)}
         </div>
       </fieldset>
       <fieldset>
@@ -86,16 +114,8 @@ function Questions({ start, replacing, onDraft, onCancel }: {
           <button type="button" aria-pressed={!liftOnly} onClick={() => setLiftOnly(false)}>In my sessions</button>
           <button type="button" aria-pressed={liftOnly} onClick={() => setLiftOnly(true)}>Separate</button>
         </div>
-        {liftOnly && <p>Every training day is a lifting day. The app still tracks your weekly cardio.</p>}
+        {liftOnly && <p>Sessions hold no cardio or stretching, except on days you set to cardio or golf. The app still tracks your weekly cardio.</p>}
       </fieldset>
-      {liftOnly && days > 2 && (
-        <fieldset>
-          <legend>Days for arms, shoulders and grip</legend>
-          <div class="rir three">
-            {[0, 1, 2].filter((n) => n <= days - 2).map((n) => <button key={n} type="button" aria-pressed={Math.min(armDays, days - 2) === n} onClick={() => setArmDays(n)}>{n}</button>)}
-          </div>
-        </fieldset>
-      )}
       <fieldset>
         <legend>Main cardio</legend>
         <div class="goals">
@@ -119,8 +139,8 @@ function Questions({ start, replacing, onDraft, onCancel }: {
         </div>
       </fieldset>
       {replacing && <p class="note">Starting a new cycle replaces the current one. Sessions you logged stay under Progress.</p>}
-      <button class="primary" disabled={!goals.length} onClick={() => onDraft({ goals, days, minutes, returning, cardio, cardioGoal, avoid, liftOnly, armDays: liftOnly ? Math.min(armDays, days - 2) : 0 })}>
-        {goals.length ? 'Write my program' : 'Pick at least one goal'}
+      <button class="primary" disabled={!goals.length || days < 2 || needsBells} onClick={() => onDraft({ program, week, goals, days, minutes, returning, cardio, cardioGoal, avoid, liftOnly })}>
+        {days < 2 ? 'Pick at least two training days' : goals.length ? 'Write my program' : 'Pick at least one goal'}
       </button>
       {onCancel && <button class="quiet" onClick={onCancel}>Keep the current cycle</button>}
     </>
@@ -164,7 +184,7 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
     <>
       <header class="top">
         <h1>{isNew ? 'Your draft program' : 'Your program'}</h1>
-        <p>Built for {goalList(cycle.inputs.goals)}. Tap any exercise to change it.</p>
+        <p>{cycle.inputs.program && `${PROGRAMS.find((p) => p.id === cycle.inputs.program)!.name}. `}Built for {goalList(cycle.inputs.goals)}. Tap any exercise to change it.</p>
       </header>
       <MaxesCard blocks={blocks} maxes={maxes} onSave={(m) => {
         setMaxes(m)
@@ -194,7 +214,7 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
               const short = estimateMinutes(block, day, 2, false)
               return (
                 <details key={day.id} class={day.type}>
-                  <summary>{day.name}<small>{short < full ? `${short}–${full}` : full} min</small></summary>
+                  <summary><span>{day.weekday !== undefined && <em>{WEEKDAYS[day.weekday]}</em>}{day.name}</span><small>{short < full ? `${short}–${full}` : full} min</small></summary>
                   <div class="lines">
                     {day.items.map((item) => {
                       const ex = getExercise(item.ex)

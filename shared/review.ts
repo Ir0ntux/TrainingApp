@@ -1,5 +1,5 @@
 import { getExercise, swapOptions } from './exercises.ts'
-import { EXTRA, itemMinutes, nextSession, planOf } from './program.ts'
+import { isPlanned, itemMinutes, nextSession, planOf } from './program.ts'
 import { dayNumber, liftTrend, measured, sevenDay, weekOf } from './stats.ts'
 import type { Block, CheckIn, Cycle, Item, SetLog, Workout } from './types.ts'
 
@@ -18,16 +18,16 @@ interface Data { workouts: Workout[]; sets: SetLog[]; checkins: CheckIn[]; equip
  * all its sessions are logged, or when the calendar week of its last program week has passed.
  */
 export function blockToReview(cycle: Cycle, workouts: Workout[], today: string): { block: Block; next: Block } | null {
-  const ahead = nextSession(cycle.blocks, workouts)
+  const ahead = nextSession(cycle.blocks, workouts, today)
   let at = ahead ? cycle.blocks.findIndex((b) => b.id === ahead.block) : cycle.blocks.length
-  const last = workouts.filter((w) => !w.deleted && w.day !== EXTRA && w.block === ahead?.block).sort((a, b) => b.startedAt - a.startedAt)[0]
+  const last = workouts.filter((w) => !w.deleted && isPlanned(w) && w.block === ahead?.block).sort((a, b) => b.startedAt - a.startedAt)[0]
   if (last && last.week === cycle.blocks[at]!.weeks.length && weekOf(last.date) < weekOf(today)) at++
   const block = cycle.blocks[at - 1]
   const next = cycle.blocks[at]
   if (!block || !next || cycle.reviewed?.includes(block.id)) return null
   // Once the next block is under way it is too late for a review to shape it.
-  const begun = workouts.some((w) => !w.deleted && w.day !== EXTRA && w.block === next.id)
-  return !begun && workouts.some((w) => !w.deleted && w.day !== EXTRA && w.block === block.id) ? { block, next } : null
+  const begun = workouts.some((w) => !w.deleted && isPlanned(w) && w.block === next.id)
+  return !begun && workouts.some((w) => !w.deleted && isPlanned(w) && w.block === block.id) ? { block, next } : null
 }
 
 const isMain = (i: Item) => !!i.rir && i.rest >= 90
@@ -44,7 +44,7 @@ const change = (limit: number, test: (i: Item) => boolean, edit: (i: Item) => It
 
 export function reviewBlock(cycle: Cycle, block: Block, data: Data): Review {
   const { goals, minutes } = cycle.inputs
-  const workouts = data.workouts.filter((w) => !w.deleted && w.block === block.id && w.day !== EXTRA).sort((a, b) => a.startedAt - b.startedAt)
+  const workouts = data.workouts.filter((w) => !w.deleted && w.block === block.id && isPlanned(w)).sort((a, b) => a.startedAt - b.startedAt)
   const ids = new Set(workouts.map((w) => w.id))
   const sets = data.sets.filter((s) => !s.deleted && ids.has(s.workout))
   const done = new Set(sets.map((s) => s.workout)).size

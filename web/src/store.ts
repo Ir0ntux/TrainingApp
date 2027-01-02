@@ -107,7 +107,7 @@ async function load() {
   if (from !== active) return
   for (const r of local.rows) rows.set(r.rec.id, r)
   known = !!local.settings
-  app.settings = local.settings ?? DEFAULT_SETTINGS
+  app.settings = { ...DEFAULT_SETTINGS, ...local.settings }
   app.profile = local.profile ?? null
 }
 

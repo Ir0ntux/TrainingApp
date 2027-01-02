@@ -11,6 +11,7 @@ import { Stepper } from './stepper.tsx'
 import { saveSet, saveWorkout, useApp } from './store.ts'
 import { plannedEffort } from '../../shared/volume.ts'
 import { allowSound, startTimer, stopTimer, useNow, useTimer, useWakeLock } from './timer.ts'
+import { WarmUp } from './warmup.tsx'
 
 export function Session({ workout, onClose }: { workout: Workout; onClose: () => void }) {
   const app = useApp()
@@ -127,12 +128,13 @@ export function Session({ workout, onClose }: { workout: Workout; onClose: () =>
                 <span>
                   {(item.pair || item.optional) && <em>{[item.pair && `Pair ${item.pair}`, item.optional && 'Optional'].filter(Boolean).join(', ')}</em>}
                   <b>{ex.name}</b>
-                  <small>{target(item, ex, item.sets)}{ex.loadOn === 'dumbbell' && ', weight per hand'}</small>
+                  <small>{target(item, ex, item.sets)}{(ex.loadOn === 'dumbbell' || ex.double) && ', weight per hand'}</small>
                   {past[0] && <small>Last time: {past[0].sets.map((s) => showSet(s, unit)).join(' / ')}</small>}
                   {isActive && advice.why && !rows.some((r) => r.log) && <small class="why">{advice.why}</small>}
                 </span>
                 <i>Details</i>
               </button>
+              <WarmUp item={item} items={day.items} exerciseFor={(i) => exerciseFor(i).id} />
               <table class="sheetlike">
                 <thead>
                   <tr>
@@ -312,7 +314,7 @@ function Entry({ item, ex, start, onSave }: { item: Item; ex: Exercise; start: V
     <form onSubmit={(e) => { e.preventDefault(); save() }}>
       <div class="fields">
         {loaded && (
-          <Stepper label={`Weight, ${settings.unit}${ex.loadOn === 'dumbbell' ? ' per hand' : ''}`} value={weight} decimal
+          <Stepper label={`Weight, ${settings.unit}${ex.loadOn === 'dumbbell' || ex.double ? ' per hand' : ''}`} value={weight} decimal
             onChange={(v) => { setWeight(v); setError('') }}
             onStep={(dir) => { setWeight(stepWeight(weight, dir, ex, settings)); setError('') }} />
         )}

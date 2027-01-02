@@ -14,6 +14,8 @@ export function localDate(d = new Date()) {
 export const showDate = (iso: string) =>
   new Date(`${iso}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
 const range = (lo: number, hi: number) => (lo === hi ? `${lo}` : `${lo}–${hi}`)
 
 export function target(item: Item, ex: Exercise, sets: number): string {

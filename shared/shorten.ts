@@ -74,8 +74,18 @@ export function shorten(
     }
   }
 
+  // On a flexibility day the drills are the point, so the lifts around them give way first.
+  const flexible = type === 'Lift' && !mainDone && !all.some(is('main')) && all.filter(is('mobility')).length > 2
   length(is('warm'), 240, 60)
-  drop(is('mobility'), 1)
+  if (flexible) {
+    drop(is('cardio'))
+    sets(is('power', 'accessory'), 2)
+    drop(is('mobility'), 4)
+    drop(is('power'), 1)
+    length(is('warm'), 180, 60)
+    drop(is('accessory'))
+    drop(is('power'))
+  } else drop(is('mobility'), 1)
   length(is('mobility'), 60, 30)
   if (type === 'Lift') {
     drop((i) => !!i.optional && !is('main', 'second', 'warm', 'mobility')(i))
@@ -86,6 +96,8 @@ export function shorten(
     drop(is('power'))
     length(is('warm'), 180, 60)
     sets(is('second'), 2)
+    // Kettlebell sessions are built on variety, so two lifts of two sets beat one lift of three.
+    if (items.some((i) => is('main')(i) && getExercise(exerciseFor(i)).loadOn === 'kettlebell')) sets(is('main'), 2)
     drop(is('accessory'))
     drop(is('second'))
     sets(is('main'), 2)

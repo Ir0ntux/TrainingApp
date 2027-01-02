@@ -81,6 +81,10 @@ export const RETURN_BLOCK: Block = {
 
 /** Day id of cardio logged outside the planned sessions. */
 export const EXTRA = 'extra'
+/** Day id of a quick session, which is made on the spot and is not part of the program. */
+export const QUICK = 'quick'
+/** Whether a session was one of the program's own. */
+export const isPlanned = (w: Workout) => w.day !== EXTRA && w.day !== QUICK
 
 /** The newest cycle is the one being trained. */
 export const currentCycle = (cycles: Cycle[]): Cycle | undefined =>
@@ -120,9 +124,9 @@ export function itemMinutes(items: Item[], exerciseFor = (i: Item) => i.ex): num
   for (const item of items) {
     const ex = getExercise(exerciseFor(item))
     const timed = ex.kind === 'time' || ex.kind === 'carry'
-    const work = (timed ? item.hi : item.hi * 4) * (ex.perSide ? 2 : 1)
-    // Loaded lifts need time to change weights and do a few build-up sets.
-    const setup = ex.kind === 'load' ? (item.rest >= 90 ? 240 : 60) : 20
+    const work = (timed ? item.hi : item.hi * (ex.repSeconds ?? 4)) * (ex.perSide ? 2 : 1)
+    // Loaded lifts need time to change weights and do a few build-up sets. A kettlebell is only picked up.
+    const setup = ex.loadOn === 'kettlebell' ? 60 : ex.kind === 'load' ? (item.rest >= 90 ? 240 : 60) : 20
     seconds += setup + item.sets * (work + item.rest)
   }
   return Math.round(seconds / 60)
@@ -131,12 +135,45 @@ export function itemMinutes(items: Item[], exerciseFor = (i: Item) => i.ex): num
 export const estimateMinutes = (block: Block, day: Day, week: number, withOptional = true): number =>
   itemMinutes(planFor(block, day, week).items.filter((i) => withOptional || !i.optional))
 
+const DAY_MS = 86400000
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS)
+const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay()
+
+/**
+ * The next session of a program with fixed training days. A program week lasts seven days from its
+ * first session, so a missed day can be made up within the week and is dropped after it. Today's own
+ * session comes first, then the next one due, then anything missed.
+ */
+function nextScheduled(blocks: Block[], mine: Workout[], today: string): { block: string; week: number; day: string } | null {
+  const weeks = blocks.flatMap((b) => b.weeks.map((_, i) => ({ block: b, week: i + 1 })))
+  const logged = (at: number) => mine.filter((w) => w.block === weeks[at]!.block.id && w.week === weeks[at]!.week)
+  const weekday = weekdayOf(today)
+  let at = Math.max(0, weeks.findLastIndex((_, i) => logged(i).length > 0))
+  const done = logged(at)
+  if (done.length) {
+    const first = done.map((w) => w.date).sort()[0]!
+    const own = weeks[at]!.block.days.find((d) => d.weekday === weekday)
+    // Today's session was done late last time, so this is already the next round of it.
+    const again = own && done.some((w) => w.day === own.id && daysBetween(w.date, today) >= 4)
+    if (daysBetween(first, today) >= 7 || again) at++
+  }
+  for (; at < weeks.length; at++) {
+    const { block, week } = weeks[at]!
+    const had = new Set(logged(at).map((w) => w.day))
+    const open = block.days.filter((d) => !had.has(d.id))
+    const day = open.find((d) => d.weekday! >= weekday) ?? open[0]
+    if (day) return { block: block.id, week, day: day.id }
+  }
+  return null
+}
+
 /**
  * The next session to do. It looks at the week last trained first, then moves forward.
  * Starting a session in a later week leaves the skipped ones behind. Null once nothing is left ahead.
  */
-export function nextSession(blocks: Block[], workouts: Workout[]): { block: string; week: number; day: string } | null {
-  const mine = workouts.filter((w) => !w.deleted && w.day !== EXTRA && blocks.some((b) => b.id === w.block))
+export function nextSession(blocks: Block[], workouts: Workout[], today?: string): { block: string; week: number; day: string } | null {
+  const mine = workouts.filter((w) => !w.deleted && isPlanned(w) && blocks.some((b) => b.id === w.block))
+  if (today && blocks.every((b) => b.days.every((d) => d.weekday !== undefined))) return nextScheduled(blocks, mine, today)
   const done = new Set(mine.map((w) => `${w.block}:${w.week}:${w.day}`))
   const last = mine.sort((a, b) => b.startedAt - a.startedAt)[0]
   const from = last ? blocks.findIndex((b) => b.id === last.block) : 0

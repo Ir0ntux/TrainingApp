@@ -1,11 +1,17 @@
 import { explainMax, maxFor, shareAt } from './maxes.ts'
 import type { Exercise, Item, Max, SetLog, Settings } from './types.ts'
 
+/** The fixed weights this exercise can use, lightest first. Null when its weight is built from plates or a stack. */
+function owned(ex: Exercise, g: Settings): number[] | null {
+  const list = ex.loadOn === 'dumbbell' ? g.dumbbells : ex.loadOn === 'kettlebell' ? (ex.double ? g.kettlebellPairs : g.kettlebells) : []
+  return list.length ? list : null
+}
+
 /** Next weight up or down that this gym can actually load. */
 export function stepWeight(w: number | null, dir: 1 | -1, ex: Exercise, g: Settings): number {
   const round = (n: number) => Math.round(n * 100) / 100
-  if (ex.loadOn === 'dumbbell' && g.dumbbells.length) {
-    const all = g.dumbbells
+  const all = owned(ex, g)
+  if (all) {
     if (w === null) return all[0]!
     return (dir > 0 ? all.find((d) => d > w) : all.findLast((d) => d < w)) ?? w
   }
@@ -16,7 +22,8 @@ export function stepWeight(w: number | null, dir: 1 | -1, ex: Exercise, g: Setti
 
 /** Heaviest loadable weight that is not above `w`. */
 export function loadableAtMost(w: number, ex: Exercise, g: Settings): number {
-  if (ex.loadOn === 'dumbbell' && g.dumbbells.length) return g.dumbbells.findLast((d) => d <= w) ?? g.dumbbells[0]!
+  const all = owned(ex, g)
+  if (all) return all.findLast((d) => d <= w) ?? all[0]!
   const step = ex.loadOn === 'bar' ? g.smallestPlate * 2 : g.stackStep
   return Math.max(step, Math.round(Math.floor(w / step + 1e-9) * step * 100) / 100)
 }
@@ -102,6 +109,8 @@ export function advise(
     const one = stepWeight(weight, 1, ex, g)
     if (one === weight || tooBig(weight, one, g)) {
       if (fewest < item.hi + EXTRA_REPS) return hold(fewest + 1, `Same weight and one more rep. ${one === weight ? 'You have nothing heavier' : `The next step is ${one} ${g.unit}, which is too big a jump`}.`)
+      // Kettlebells come in big steps, so the next one is taken once there are reps to spare.
+      if (one > weight && ex.loadOn === 'kettlebell') return { weight: one, reps: item.lo, why: 'Up to your next kettlebell, because you have added all the reps this one is good for.' }
       return hold(fewest, 'You have outgrown this weight. Slow the lowering to 3 seconds, or swap to a bar or cable.')
     }
     const easy = reserve > easiest
