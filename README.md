@@ -6,8 +6,8 @@ A self-hosted app for planning and logging strength, conditioning and mobility w
 
 ## What works now
 
-- Share one server with the people you live with. Each person has their own password, program, history and check-ins. The equipment list is shared.
-- Tick the equipment you own. Anything you don't have is replaced with an exercise you can do.
+- Share one server with the people you live with. Each person has their own password, program, history and check-ins. Weights are shared, and each person can leave out equipment.
+- Start without a setup step. Programs use the full equipment list, and anything you leave out in **My gym** is replaced with an exercise you can do. Enter your dumbbell, kettlebell and plate weights there too.
 - Pick a program type: general fitness, powerlifting, golf and flexibility, or bodyweight and kettlebell. Its lifts come first.
 - Set your week. Each day gets a type of workout, such as lower body, arms and shoulders, kettlebell, golf, cardio or off.
 - Rank your goals and choose a session length. The app drafts a 12-week cycle in three blocks for you to check and edit.
@@ -16,7 +16,7 @@ A self-hosted app for planning and logging strength, conditioning and mobility w
 - List your kettlebells in pounds or kilograms, and the ones you own two of.
 - Keep cardio and stretching outside your sessions if you like.
 - Set a weekly cardio goal of 2.5 to 6 hours. It builds up over the cycle, and walks or rides outside sessions are logged on the Today screen.
-- No room to throw a ball? Leave that box unticked and throws become fast cable or band rotations. Carries and jumps can be left out too.
+- Ball throws are left out to begin with, and become fast cable or band rotations. If you have room for them, bring them back in **My gym**. Carries and jumps can be left out too.
 - Enter your lifting maxes, or a recent hard set, when you start a program. The app works out a weight for each set from them, and estimates related lifts.
 - After that, each lift moves on from what you logged last time, with the reason shown.
 - Short on time? Pick 20, 30 or 45 minutes, before or during a session. The main lift keeps its weight and goes last. Lifts left out return later in the week only if they fit.

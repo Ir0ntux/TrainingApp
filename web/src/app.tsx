@@ -31,7 +31,6 @@ export function App() {
     )
   }
   if (app.auth === 'setup' || app.auth === 'login') return <SignIn first={app.auth === 'setup'} />
-  if (!app.settings.ready) return <><Brand /><main><Gym first /></main></>
 
   const workout = open && app.workouts.find((w) => w.id === open && !w.deleted)
   if (workout) return <Session key={workout.id} workout={workout} onClose={() => { setOpen(null); scrollTo(0, 0) }} />

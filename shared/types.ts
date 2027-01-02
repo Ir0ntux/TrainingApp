@@ -184,7 +184,7 @@ export interface CheckIn {
 
 /** Weights are stored in the chosen unit. */
 export interface Settings {
-  /** False until the first-run equipment step is saved. */
+  /** Always true. Older versions of the app on a phone show a setup step without it. */
   ready: boolean
   unit: 'lb' | 'kg'
   /** Lightest plate owned. Bar weights move by two of these. */
@@ -196,7 +196,7 @@ export interface Settings {
   kettlebellPairs: number[]
   /** Smallest step on the cable and pulldown stacks. */
   stackStep: number
-  /** Equipment ids currently in the gym. */
+  /** Equipment ids this person's sessions can use. The rest of the settings are shared by everyone. */
   equipment: string[]
 }
 

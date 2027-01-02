@@ -2,7 +2,7 @@ import { mkdirSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { CheckIn, Cycle, Profile, SetLog, Settings, State, Workout } from '../shared/types.ts'
-import { DEFAULT_SETTINGS } from '../shared/exercises.ts'
+import { DEFAULT_SETTINGS, EQUIPMENT, LEFT_OUT, USUAL, equipmentFor } from '../shared/exercises.ts'
 
 /** Owner of everything logged before profiles existed. */
 export const FIRST = 'first'
@@ -98,7 +98,25 @@ export function openStore(file: string) {
   const setKv = (key: string, value: string) =>
     db.prepare('INSERT INTO kv VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value)
 
-  const getSettings = (): Settings => ({ ...DEFAULT_SETTINGS, ...JSON.parse(getKv('settings') ?? '{}') })
+  const stored = (): Partial<Settings> => JSON.parse(getKv('settings') ?? '{}')
+  /**
+   * Equipment left out by anyone who has not chosen for themselves. A gym saved when everyone shared
+   * one equipment list keeps what it did not have, apart from equipment the app did not know then.
+   */
+  const usualLeftOut = (): string[] => {
+    const kept = getKv('left-out')
+    if (kept) return JSON.parse(kept)
+    const { ready, equipment, kettlebells } = stored()
+    if (!ready || !equipment) return LEFT_OUT
+    const unknown = kettlebells ? ['kbpair'] : ['kbpair', 'kettlebells', 'nordic']
+    return EQUIPMENT.map((e) => e.id).filter((e) => !equipment.includes(e) && !unknown.includes(e))
+  }
+  const getSettings = (profile = ''): Settings => {
+    const own = getKv(`left-out:${profile}`)
+    const s = stored()
+    const all = { ...DEFAULT_SETTINGS, ...USUAL[s.unit ?? 'lb'], ...s, ready: true }
+    return { ...all, equipment: equipmentFor(own ? JSON.parse(own) : usualLeftOut(), all.kettlebellPairs) }
+  }
 
   const unitLocked = () => !!db.prepare('SELECT 1 FROM sets WHERE weight IS NOT NULL AND deleted = 0 LIMIT 1').get()
   const getProfiles = (): Profile[] =>
@@ -115,14 +133,20 @@ export function openStore(file: string) {
     removeUnused: (id: string): boolean => db.prepare(`DELETE FROM profiles WHERE id = ? AND password IS NULL
       AND ${['workouts', 'sets', 'cycles', 'checkins'].map((t) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE profile = profiles.id)`).join(' AND ')}`).run(id).changes > 0,
     db, getKv, setKv, getSettings,
-    saveSettings: (s: Settings) => setKv('settings', JSON.stringify(s)),
+    /** Weights are saved for everyone, and equipment for this person only. */
+    saveSettings(profile: string, { equipment, ...shared }: Settings) {
+      if (!getKv('left-out')) setKv('left-out', JSON.stringify(usualLeftOut()))
+      setKv('settings', JSON.stringify(shared))
+      // What is left out is stored, so equipment added in a later version is available to everyone.
+      setKv(`left-out:${profile}`, JSON.stringify(EQUIPMENT.map((e) => e.id).filter((e) => e !== 'kbpair' && !equipment.includes(e))))
+    },
     getState(profile: string): State {
       const workouts = db.prepare('SELECT * FROM workouts WHERE profile = ?').all(profile).map(({ profile: _, ...r }) => ({
         ...r, swaps: JSON.parse(r.swaps as string), plan: r.plan && JSON.parse(r.plan as string), deleted: !!r.deleted,
       })) as unknown as Workout[]
       const sets = db.prepare('SELECT * FROM sets WHERE profile = ?').all(profile).map(({ profile: _, ...r }) => ({ ...r, deleted: !!r.deleted })) as unknown as SetLog[]
       const read = <T>(table: string) => db.prepare(`SELECT data FROM ${table} WHERE profile = ?`).all(profile).map((r) => JSON.parse(r.data as string) as T)
-      return { settings: getSettings(), unitLocked: unitLocked(), workouts, sets, cycles: read<Cycle>('cycles'), checkins: read<CheckIn>('checkins') }
+      return { settings: getSettings(profile), unitLocked: unitLocked(), workouts, sets, cycles: read<Cycle>('cycles'), checkins: read<CheckIn>('checkins') }
     },
     sync(profile: string, workouts: Workout[], sets: SetLog[], cycles: Cycle[] = [], checkins: CheckIn[] = []) {
       db.exec('BEGIN IMMEDIATE')
