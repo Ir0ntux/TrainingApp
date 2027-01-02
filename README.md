@@ -28,6 +28,7 @@ A self-hosted app for planning and logging strength, conditioning and mobility w
 - Swap an exercise for one session or for the rest of the block.
 - Keep logging when the connection drops. Entries are sent when the server is back.
 - Check in with body weight, waist, toe reach, trunk turn or clubhead speed, whichever you track.
+- See a summary of workouts completed against the plan, with average session time, reps, weight, percent of max and RPE, overall and for each lift.
 - See charts of estimated maxes, body weight, cardio and sessions.
 - Rate each session from 1 to 10 (RPE). When one lands outside the planned range, the app offers a set more or fewer for that day, and you decide.
 - Review each block when it ends. The app suggests changes to the next one with its reasons, and you choose which to accept.
@@ -80,7 +81,7 @@ Programs come from fixed rules, not an AI model, so the same answers always give
 - **Weight goes up** when every set reaches the top of the rep range at the planned effort. It drops about 7% after two sessions in a row that were harder than planned.
 - **Dumbbell gaps** are respected. If the next pair is too big a jump, the app asks for more reps instead.
 
-The rules are in `shared/generate.ts`, `shared/quick.ts`, `shared/warmup.ts`, `shared/maxes.ts`, `shared/progress.ts`, `shared/shorten.ts`, `shared/volume.ts` and `shared/review.ts`.
+The rules are in `shared/generate.ts`, `shared/quick.ts`, `shared/warmup.ts`, `shared/maxes.ts`, `shared/progress.ts`, `shared/shorten.ts`, `shared/volume.ts`, `shared/review.ts` and `shared/summary.ts`.
 
 ## Backups
 
