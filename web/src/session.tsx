@@ -8,6 +8,7 @@ import { Plates, Sheet, SyncNote } from './app.tsx'
 import { clock, newId, showDate, showSet, target } from './format.ts'
 import { Stepper } from './stepper.tsx'
 import { saveSet, saveWorkout, useApp } from './store.ts'
+import { plannedEffort } from '../../shared/volume.ts'
 import { startTimer, stopTimer, useTimer, useWakeLock } from './timer.ts'
 
 export function Session({ workout, onClose }: { workout: Workout; onClose: () => void }) {
@@ -242,6 +243,8 @@ function FinishSheet({ workout, done, total, onClose, onDone }: {
   workout: Workout; done: number; total: number; onClose: () => void; onDone: () => void
 }) {
   const [effort, setEffort] = useState(workout.effort)
+  const plan = planOf(workout, useApp().cycles)
+  const aim = plan && plannedEffort(plan.items)
   const [notes, setNotes] = useState(workout.notes)
   const [deleting, setDeleting] = useState(false)
   const finish = () => {
@@ -253,12 +256,13 @@ function FinishSheet({ workout, done, total, onClose, onDone }: {
     <Sheet title={workout.finishedAt ? 'Session notes' : 'Finish session'} onClose={onClose}>
       <p>{done} of {total} planned sets logged.</p>
       <fieldset>
-        <legend>How hard was the whole session? 10 is all-out.</legend>
+        <legend>How hard was the whole session (RPE)? 10 is all-out.</legend>
         <div class="rir ten">
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
             <button key={n} type="button" aria-pressed={effort === n} onClick={() => setEffort(effort === n ? null : n)}>{n}</button>
           ))}
         </div>
+        {aim && <p>The plan aims for {aim[0]} to {aim[1]}. If you land outside that, the app offers a change in sets.</p>}
       </fieldset>
       <label>Notes<textarea rows={3} maxLength={5000} value={notes} onInput={(e) => setNotes(e.currentTarget.value)} /></label>
       <button class="primary" onClick={finish}>{workout.finishedAt ? 'Save notes' : 'Finish session'}</button>

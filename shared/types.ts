@@ -87,6 +87,8 @@ export interface Cycle {
   changes: { at: number; block: string; reason: string }[]
   /** Blocks whose end-of-block review has been answered. */
   reviewed?: string[]
+  /** Sessions whose suggested volume change has been answered. */
+  answered?: string[]
   deleted: boolean
   updatedAt: number
 }

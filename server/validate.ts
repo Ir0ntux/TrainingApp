@@ -94,6 +94,7 @@ export function parseCycle(v: unknown): Cycle {
       const o = obj(c, 'change')
       return { at: time(o.at, 'change time'), block: id(o.block, 'change block'), reason: str(o.reason, 'change reason', 500) }
     }),
+    answered: maybe(r.answered, (x) => list(x, 'answered sessions', 1000).map((b) => id(b, 'answered session'))),
     reviewed: maybe(r.reviewed, (x) => list(x, 'reviewed blocks', 12).map((b) => id(b, 'reviewed block'))),
     deleted: bool(r.deleted, 'deleted'), updatedAt: time(r.updatedAt, 'update time'),
   })
