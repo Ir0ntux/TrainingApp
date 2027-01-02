@@ -34,6 +34,8 @@ export interface Item {
   note?: string
   /** Why the program includes this, in plain words. */
   why?: string
+  /** Weights the person changed during a session, by set. Null where the set follows the one above. */
+  weights?: (number | null)[]
 }
 
 export interface Day {
@@ -77,6 +79,16 @@ export interface Inputs {
   avoid?: string[]
 }
 
+/** A one-rep max, or a recent hard set to work one out from. */
+export interface Max {
+  weight: number
+  reps: number
+  /** When it was entered. */
+  at: number
+  /** From before time off, so the first weights start lighter. */
+  old?: boolean
+}
+
 /** One macro cycle. Its blocks are stored in full, so later app versions never rewrite a plan. */
 export interface Cycle {
   id: string
@@ -89,6 +101,8 @@ export interface Cycle {
   reviewed?: string[]
   /** Sessions whose suggested volume change has been answered. */
   answered?: string[]
+  /** Lifting maxes by exercise, which set the first weights. */
+  maxes?: Record<string, Max>
   deleted: boolean
   updatedAt: number
 }

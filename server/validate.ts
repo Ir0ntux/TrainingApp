@@ -1,4 +1,4 @@
-import type { Block, CheckIn, Cycle, Day, Goal, Item, Plan, SetLog, Settings, Workout } from '../shared/types.ts'
+import type { Block, CheckIn, Cycle, Day, Goal, Item, Max, Plan, SetLog, Settings, Workout } from '../shared/types.ts'
 import { EQUIPMENT } from '../shared/exercises.ts'
 
 export class BadInput extends Error {}
@@ -45,6 +45,7 @@ function parseItem(v: unknown): Item {
     pair: maybe(r.pair, (x) => id(x, 'pair')), optional: maybe(r.optional, (x) => bool(x, 'optional')),
     fixed: maybe(r.fixed, (x) => bool(x, 'fixed')), note: maybe(r.note, (x) => str(x, 'item note', 500)),
     why: maybe(r.why, (x) => str(x, 'item reason', 500)),
+    weights: maybe(r.weights, (x) => list(x, 'set weights', 50).map((w) => opt(w, (y) => num(y, 'set weight', 0, 2000)))),
   })
 }
 
@@ -76,6 +77,17 @@ function parseBlock(v: unknown): Block {
 
 const GOALS: Goal[] = ['health', 'weight', 'rotation', 'mobility', 'strength', 'muscle']
 
+function parseMaxes(v: unknown): Record<string, Max> {
+  const entries = list(Object.entries(obj(v, 'maxes')), 'maxes', 100) as [string, unknown][]
+  return Object.fromEntries(entries.map(([ex, m]) => {
+    const o = obj(m, 'max')
+    return [id(ex, 'max lift'), tidy<Max>({
+      weight: num(o.weight, 'max weight', 1, 2000), reps: int(o.reps, 'max reps', 1, 12),
+      at: time(o.at, 'max time'), old: maybe(o.old, (x) => bool(x, 'max age')),
+    })]
+  }))
+}
+
 export function parseCycle(v: unknown): Cycle {
   const r = obj(v, 'cycle')
   const i = obj(r.inputs, 'cycle inputs')
@@ -95,6 +107,7 @@ export function parseCycle(v: unknown): Cycle {
       return { at: time(o.at, 'change time'), block: id(o.block, 'change block'), reason: str(o.reason, 'change reason', 500) }
     }),
     answered: maybe(r.answered, (x) => list(x, 'answered sessions', 1000).map((b) => id(b, 'answered session'))),
+    maxes: maybe(r.maxes, parseMaxes),
     reviewed: maybe(r.reviewed, (x) => list(x, 'reviewed blocks', 12).map((b) => id(b, 'reviewed block'))),
     deleted: bool(r.deleted, 'deleted'), updatedAt: time(r.updatedAt, 'update time'),
   })

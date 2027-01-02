@@ -12,10 +12,13 @@ A self-hosted app for planning and logging strength, conditioning and mobility w
 - Keep cardio and stretching outside your sessions if you like. Every training day is then a lifting day, and up to two can be for arms, shoulders and grip.
 - Set a weekly cardio goal of 2.5 to 6 hours. It builds up over the cycle, and walks or rides outside sessions are logged on the Today screen.
 - No room to throw a ball? Leave that box unticked and throws become fast cable or band rotations. Carries and jumps can be left out too.
-- Get a weight for each lift from what you logged last time, with the reason shown.
+- Enter your lifting maxes, or a recent hard set, when you start a program. The app works out a weight for each set from them, and estimates related lifts.
+- After that, each lift moves on from what you logged last time, with the reason shown.
 - Short on time? Pick 20, 30 or 45 minutes, before or during a session. The main lift keeps its weight and goes last. Lifts left out return later in the week only if they fit.
 - Or follow the 4-week starter block for coming back after time off.
-- Log weight, reps and reps left in reserve, with last time's numbers in view and a rest timer.
+- Work through a sheet of sets with the prescribed weight and reps beside what you actually got. Tick a set that went to plan, or type the reps.
+- Change the weight on one set and the sets after it follow.
+- See how long the session has run, with a rest timer between sets.
 - Swap an exercise for one session or for the rest of the block.
 - Keep logging when the connection drops. Entries are sent when the server is back.
 - Check in with body weight, waist, toe reach, trunk turn or clubhead speed, whichever you track.
@@ -65,11 +68,12 @@ Programs come from fixed rules, not an AI model, so the same answers always give
 
 - **Goals** are ranked. Higher goals get first claim on the time left after the main lifts.
 - **Weeks** run in blocks of four. The fourth week is lighter.
+- **First weights** come from your maxes, using the planned reps plus the reps to leave in reserve. Maxes from before time off start 15% lighter.
 - **Main lifts** stay for the whole cycle. Accessory exercises change between blocks.
 - **Weight goes up** when every set reaches the top of the rep range at the planned effort. It drops about 7% after two sessions in a row that were harder than planned.
 - **Dumbbell gaps** are respected. If the next pair is too big a jump, the app asks for more reps instead.
 
-The rules are in `shared/generate.ts`, `shared/progress.ts`, `shared/shorten.ts`, `shared/volume.ts` and `shared/review.ts`.
+The rules are in `shared/generate.ts`, `shared/maxes.ts`, `shared/progress.ts`, `shared/shorten.ts`, `shared/volume.ts` and `shared/review.ts`.
 
 ## Backups
 

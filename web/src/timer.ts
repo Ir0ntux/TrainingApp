@@ -22,12 +22,16 @@ function beep() {
   }
 }
 
-/** Must be called from a tap, which is when phones allow sound to be switched on. */
+/** Call from a tap, which is when phones allow sound to be switched on. */
+export function allowSound() {
+  audio ??= new AudioContext()
+  void audio.resume()
+}
+
 export function startTimer(label: string, seconds: number) {
   stopTimer()
   if (seconds <= 0) return
-  audio ??= new AudioContext()
-  void audio.resume()
+  allowSound()
   timer = { label, total: seconds, endsAt: Date.now() + seconds * 1000 }
   done = setTimeout(() => { beep(); timer = null; notify() }, seconds * 1000)
   notify()
@@ -47,6 +51,17 @@ export function useTimer(): (Timer & { left: number }) | null {
     return () => { listeners.delete(l); clearInterval(every) }
   }, [])
   return timer && { ...timer, left: Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000)) }
+}
+
+/** The time now, once a second while `on`. */
+export function useNow(on: boolean): number {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!on) return
+    const every = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(every)
+  }, [on])
+  return now
 }
 
 /** Keep the screen on during a session, where the phone allows it. */

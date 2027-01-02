@@ -94,6 +94,9 @@ export function Today({ onOpen, onPlan, onReview }: { onOpen: (id: string) => vo
           <span>Write a 12-week program from your goals. This starter block stays until you do.</span><b>Set goals</b>
         </button>
       )}
+      {cycle && !cycle.maxes && (
+        <button class="resume" onClick={onPlan}><span>Enter your lifting maxes and the app fills in your weights.</span><b>Add maxes</b></button>
+      )}
       {!next && cycle && (
         <button class="resume" onClick={onPlan}><span>Every session in this cycle is logged.</span><b>Plan the next one</b></button>
       )}
