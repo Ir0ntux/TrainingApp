@@ -5,6 +5,7 @@ import { currentCycle, estimateMinutes } from '../../shared/program.ts'
 import type { Block, Cycle, Goal, Inputs, Item } from '../../shared/types.ts'
 import { Sheet } from './app.tsx'
 import { newId, target } from './format.ts'
+import { MaxesCard } from './maxes.tsx'
 import { Stepper } from './stepper.tsx'
 import { saveCycle, useApp } from './store.ts'
 
@@ -22,7 +23,7 @@ export function Program({ onStarted }: { onStarted: () => void }) {
       <Questions start={cycle?.inputs} replacing={!!cycle} onCancel={cycle ? () => setAsking(false) : undefined}
         onDraft={(inputs) => {
           const id = newId()
-          setDraft({ id, createdAt: 0, inputs, blocks: generateBlocks(id, inputs, app.settings.equipment), changes: [], deleted: false, updatedAt: 0 })
+          setDraft({ id, createdAt: 0, inputs, blocks: generateBlocks(id, inputs, app.settings.equipment), ...(cycle?.maxes && { maxes: cycle.maxes }), changes: [], deleted: false, updatedAt: 0 })
           scrollTo(0, 0)
         }} />
     )
@@ -143,6 +144,7 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
   const [blocks, setBlocks] = useState(cycle.blocks)
   const [spot, setSpot] = useState<Spot | null>(null)
   const [reason, setReason] = useState('')
+  const [maxes, setMaxes] = useState(cycle.maxes)
   const edited = blocks !== cycle.blocks
   const begun = (b: Block) => app.workouts.some((w) => !w.deleted && w.block === b.id)
   const touched = blocks.filter((b, i) => b !== cycle.blocks[i] && begun(b))
@@ -153,7 +155,7 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
     })))
   const save = () => {
     const changes = touched.map((b) => ({ at: Date.now(), block: b.id, reason: reason.trim() }))
-    saveCycle({ ...cycle, createdAt: cycle.createdAt || Date.now(), blocks, changes: [...cycle.changes, ...changes] })
+    saveCycle({ ...cycle, createdAt: cycle.createdAt || Date.now(), blocks, ...(maxes && { maxes }), changes: [...cycle.changes, ...changes] })
     onSaved()
   }
   const lift = (b: Block) => b.days.filter((d) => d.type === 'Lift').length
@@ -164,6 +166,11 @@ function Review({ cycle, isNew = false, onBack, onNew, onSaved }: {
         <h1>{isNew ? 'Your draft program' : 'Your program'}</h1>
         <p>Built for {goalList(cycle.inputs.goals)}. Tap any exercise to change it.</p>
       </header>
+      <MaxesCard blocks={blocks} maxes={maxes} onSave={(m) => {
+        setMaxes(m)
+        // A draft, or a program with other edits open, is saved as a whole.
+        if (!isNew && !edited) saveCycle({ ...cycle, maxes: m })
+      }} />
       {blocks.map((block, bi) => {
         const cardio = cardioMinutes(block)
         return (

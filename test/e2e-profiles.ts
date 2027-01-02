@@ -23,7 +23,7 @@ async function phone() {
   await page.goto(`http://localhost:${PORT}/`)
   return page
 }
-const tap = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).click()
+const tap = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).first().click()
 const shot = async (page: Page, name: string) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }) }
 const until = async (what: string, ok: () => boolean) => {
   for (let i = 0; i < 100; i++) { if (ok()) return; await new Promise((r) => setTimeout(r, 100)) }
@@ -55,17 +55,17 @@ await shot(alex, 'p4-welcome')
 await alex.getByLabel('Password').fill('alex password')
 await tap(alex, 'Set password')
 await tap(alex, 'Start session')
-await tap(alex, 'Log set 1')
+await tap(alex, /^Log .*, set 1$/)
 await until('a set for Alex', () => sets('Alex') === 1)
 assert.equal(sets('Sam'), 0)
 
 // Sam logs a set that cannot be sent, and is then signed out by a password reset.
 await tap(sam, 'Today')
 await tap(sam, 'Start session')
-await sam.getByRole('button', { name: 'Log set 1', exact: true }).waitFor()
+await sam.getByRole('button', { name: /^Log .*, set 1$/ }).first().waitFor()
 await until('a session for Sam', () => store.getState(id('Sam')).workouts.length === 1)
 await stop()
-await tap(sam, 'Log set 1')
+await tap(sam, /^Log .*, set 1$/)
 await sam.getByText(/Saved on this phone/).waitFor()
 store.db.prepare('DELETE FROM sessions WHERE profile = ?').run(id('Sam'))
 server = listen()

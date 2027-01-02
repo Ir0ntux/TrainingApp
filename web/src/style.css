@@ -46,7 +46,7 @@ button[aria-pressed='true'] small { color: inherit; }
 input:not([type='checkbox']), textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
 label { display: grid; gap: 6px; }
 
-main, form, fieldset, .sheet, .entry { display: grid; gap: 16px; align-content: start; min-width: 0; }
+main, form, fieldset, .sheet { display: grid; gap: 16px; align-content: start; min-width: 0; }
 main { max-width: 640px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
 main.center { min-height: 100dvh; align-content: center; max-width: 420px; padding-bottom: 20px; }
 .brand { background: var(--black); color: #fff; border-bottom: 1px solid light-dark(transparent, var(--line)); padding-top: env(safe-area-inset-top); }
@@ -89,15 +89,8 @@ progress::-moz-progress-bar { background: var(--tone); }
 .when { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--soft); }
 .item { padding: 0; overflow: clip; }
 .item.active { border-color: var(--ink); }
-.head { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: none; text-align: left; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 12px 10px; border: 0; background: none; text-align: left; }
 .head > span:first-child { display: grid; gap: 2px; }
-.entry { padding: 2px 16px 16px; }
-.entry > p { color: var(--soft); }
-.entry .advice { color: var(--ink); }
-.advice b { display: block; font-size: 1.15rem; }
-.logged { margin: 0 16px 12px; border-top: 1px solid var(--line); }
-.logged button { display: grid; grid-template-columns: 54px 1fr auto; width: 100%; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
-.logged span { color: var(--soft); }
 
 .plates { display: flex; align-items: center; gap: 3px; min-height: 30px; }
 .plates i { width: 6px; height: 26px; border-radius: 2px; background: var(--line); }
@@ -136,7 +129,6 @@ dialog::backdrop { background: #0009; }
 .history .count { justify-items: end; flex: none; color: var(--soft); font-size: .88rem; }
 .history .plates { display: flex; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-.item { scroll-margin: 70px 0 90px; }
 .bar .note { max-width: 640px; margin: 0 auto; border: 0; font-size: .88rem; }
 
 .goals { display: grid; gap: 6px; }
@@ -192,3 +184,33 @@ select { font: inherit; width: 100%; min-height: 48px; padding: 8px 12px; border
 .people li span { display: grid; }
 .name { grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
 .name .note { grid-column: 1 / -1; }
+
+/* The workout sheet: ruled cells, with the boxes you fill in standing out from the prescribed ones. */
+.sheetlike { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.sheetlike th, .sheetlike td { height: 48px; padding: 0; border: 1px solid var(--line); text-align: center; font-weight: 400; font-size: 1.15rem; }
+.sheetlike thead th { height: 32px; font-size: .82rem; font-weight: 650; color: var(--soft); background: var(--field); }
+.sheetlike input:not([type='checkbox']) { display: block; min-height: 48px; padding: 0 4px; border: 0; border-radius: 0; text-align: center; font-size: 1.2rem; font-weight: 700; background: none; }
+.sheetlike input:focus-visible { outline-offset: -3px; }
+.sheetlike input[aria-invalid='true'] { color: var(--red); outline-color: var(--red); }
+.item .sheetlike th:first-child { width: 42px; border-left: 0; color: var(--soft); }
+.item .sheetlike :is(th, td):last-child { width: 58px; border-right: 0; }
+.item .sheetlike tr:last-child > * { border-bottom: 0; }
+.item .sheetlike tr { scroll-margin: 110px 0 100px; }
+.item .next > * { background: light-dark(#fff3b8, #3b3413); }
+.item .next th { color: var(--ink); font-weight: 700; }
+.tick { display: block; width: 100%; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 1.25rem; }
+.done .tick { background: var(--yellow); color: var(--black); font-weight: 700; }
+.tick:focus-visible { outline-offset: -3px; }
+.head i { font-style: normal; font-size: .82rem; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+.head .why { color: var(--ink); }
+.item > .note { margin: 10px 12px; }
+.countdown { display: block; width: calc(100% - 24px); margin: 10px 12px 12px; }
+.clock { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.clock b { font-size: 1.7rem; line-height: 1; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.maxes { display: grid; gap: 12px; }
+.maxes > p { color: var(--soft); }
+.maxes > table { width: 100%; border-collapse: collapse; }
+.maxes > table :is(th, td) { padding: 6px 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; }
+.maxes > table td { text-align: right; font-weight: 700; }
+.maxes .sheetlike th:first-child { width: 46%; padding: 0 8px; text-align: left; font-size: 1rem; }

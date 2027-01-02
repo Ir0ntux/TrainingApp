@@ -1,4 +1,5 @@
-import type { Exercise, Item, SetLog, Settings } from './types.ts'
+import { explainMax, maxFor, shareAt } from './maxes.ts'
+import type { Exercise, Item, Max, SetLog, Settings } from './types.ts'
 
 /** Next weight up or down that this gym can actually load. */
 export function stepWeight(w: number | null, dir: 1 | -1, ex: Exercise, g: Settings): number {
@@ -43,17 +44,25 @@ const tooBig = (from: number, to: number, g: Settings) =>
  */
 export function advise(
   item: Item, ex: Exercise, past: { at: number; sets: SetLog[] }[], g: Settings,
-  today: { at: number; lighter: boolean },
+  today: { at: number; lighter: boolean; maxes?: Record<string, Max> },
 ): Advice {
   const last = past[0]
   const timed = ex.kind === 'carry'
   if (ex.kind !== 'load' && !timed) return { weight: null, reps: null, why: '' }
   const sets = last?.sets.filter((s) => s.weight !== null && (timed ? s.seconds : s.reps) !== null) ?? []
+  const max = timed ? null : maxFor(ex.id, today.maxes)
+  // A max for this very lift, entered since it was last done, replaces what the log says.
+  if (max && (!last || !sets.length || (max.from === ex.id && max.entry.at > last.at))) {
+    const share = shareAt(item.hi, item.rir?.[1] ?? 2)
+    const bar = ex.needs.includes('barbell') ? (g.unit === 'kg' ? 20 : 45) : 0
+    return { weight: Math.max(bar, loadableAtMost(max.value * share, ex, g)), reps: item.hi, why: explainMax(ex.id, max, g.unit) }
+  }
   if (!last || !sets.length) {
     const reserve = item.rir ? ` with ${item.rir[1]} left in reserve` : ''
     return { weight: null, reps: null, why: `First time. Work up to a weight you could hold for ${timed ? `${item.hi} seconds` : `${item.hi} reps`}${reserve}.` }
   }
-  const weight = Math.max(...sets.map((s) => s.weight!))
+  // Whoever changed the weight partway settled on the last one.
+  const weight = sets.at(-1)!.weight!
   const top = sets.filter((s) => s.weight === weight)
   const hold = (reps: number | null, why: string): Advice => ({ weight, reps, why })
   const lower = (share: number) => loadableAtMost(weight * share, ex, g)

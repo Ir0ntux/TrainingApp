@@ -162,7 +162,7 @@ export function returning(plan: Plan, earlier: Workout[], limit: number, exercis
       const ex = w.swaps[item.id]?.ex ?? item.ex
       const { pattern } = getExercise(ex)
       if (result.length === 2 || !item.rir || done.has(item.id) || patterns.has(pattern)) continue
-      const { pair: _, ...alone } = item
+      const { pair: _, weights: __, ...alone } = item
       const back: Item = { ...alone, ex, rest: Math.max(60, item.rest), optional: true, why: `Left out of ${w.plan!.name} this week.` }
       if (itemMinutes([...plan.items, ...result, back], exerciseFor) > limit) continue
       result.push(back)
